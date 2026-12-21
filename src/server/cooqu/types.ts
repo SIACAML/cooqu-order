@@ -31,6 +31,7 @@ export interface MenuSection {
 }
 
 export interface CookDetail {
+    selfDelivery: boolean;
     id: number;
     name: string;
     cuisine: string;

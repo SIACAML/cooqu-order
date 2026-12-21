@@ -200,6 +200,7 @@ async function fetchCook(cookId: number, lat: number | null, lng: number | null)
     ]);
     return {
         id: cookId,
+        selfDelivery: raw.delivery_preference !== "loadshare",
         name: clean(raw.gourmet_title),
         cuisine: cleanCuisine(raw.gourmet_cuisine_name),
         about: cleanText(raw.about),

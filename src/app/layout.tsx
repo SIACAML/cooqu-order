@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "@/modules/ordering/ordering.css";
+import { OrderingProvider } from "@/modules/ordering/context";
 import { ProgressBar } from '@lexz451/next-nprogress';
 import { QueryProvider } from "@/providers/QueryProvider";
 import { GoogleAnalytics, GoogleTagManager } from '@next/third-parties/google'
@@ -38,7 +40,7 @@ export default function RootLayout({
       >
         <Suspense fallback={null}>
           <ProgressBar
-            color="#FF6B00"
+            color="#DF0052"
             height='2px'
             options={{
               showSpinner: false,
@@ -46,7 +48,7 @@ export default function RootLayout({
           />
         </Suspense>
         <QueryProvider>
-          {children}
+          <OrderingProvider>{children}</OrderingProvider>
         </QueryProvider>
         <GoogleAnalytics gaId="G-CZ9P8YQS3W" />
 

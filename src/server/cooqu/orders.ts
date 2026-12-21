@@ -1,0 +1,34 @@
+import "server-only";
+import { privateApi,array,object,text,number,type Raw } from "./private-api";
+import { PublicError,type Session } from "./security";
+import { read,save,claim,command } from "./durable";
+import { paymentFor,type Attempt } from "./checkout";
+export const terminal=["done","cancel","reject","timeout","payment_fail","refund_apply","refund_success","return"];
+const yes=(v:unknown)=>v===true||v===1||v==="1";
+const safeText=(v:unknown)=>text(v).replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"").replace(/(?:\+?91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/g,"").trim();
+export async function ownedOrder(id:number,s:Session){const raw=await privateApi("order/order-data",{order_id:id},s.token,"GET");if(number(raw.user_id)!==s.id)throw new PublicError("Order not found.",404);return raw;}
+export function safeOrder(raw:Raw){
+ const load=object(raw.loadshare_details),status=text(raw.order_status),closed=terminal.includes(status),paid=raw.payment_status==="paid";
+ let trackUrl:string|null=null;try{const u=new URL(text(load.track_url));if(u.protocol==="https:")trackUrl=u.href;}catch{}
+ const details=array(raw.order_details),cook=object(raw.gourmet_data);
+ return {id:number(raw.id),cookId:number(raw.gourmet_id),cookName:safeText(cook.gourmet_title)||safeText(raw.gourmet_title)||"Your home kitchen",type:text(raw.type),status,terminal:closed,mode:text(raw.delivery_type),scheduled:raw.time_type==="schedule",createdAt:text(raw.created_at),acceptBy:text(raw.accept_time),reason:safeText(raw.reason),total:number(raw.order_total),tax:number(raw.tax),delivery:number(raw.order_delivery_price),address:typeof raw.order_address==="string"?raw.order_address:text(object(raw.order_address).full_address),paymentMethod:text(raw.payment_method),paid,partner:text(raw.delivery_partner),canCancel:status==="pending"&&(raw.delivery_partner!=="loadshare"||yes(load.can_cancel)),
+ lines:details.map(d=>({id:number(d.dish_id),name:safeText(d.dish_name)||safeText(d.item_name)||safeText(d.name),quantity:number(d.dish_qty)||number(d.item_qty),price:number(d.dish_price_total)||number(d.total_price)})),
+ deliveryStatus:safeText(load.delivery_status_label),riderName:raw.delivery_partner==="loadshare"?safeText(load.de_name):"",riderPhone:raw.delivery_partner==="loadshare"&&!closed?text(load.de_phone).replace(/[^+\d]/g,""):"",trackUrl:!closed?trackUrl:null,
+ showPayment:!closed&&raw.delivery_partner==="loadshare"&&yes(load.show_payment),payAmount:number(load.pay_amount),deliveryCode:!closed&&paid&&yes(load.show_otp)?text(load.otp):null,
+ refundStatus:safeText(object(raw.refund_data).status)||safeText(object(raw.refund_data).refund_status)};
+}
+export type SafeOrder=ReturnType<typeof safeOrder>;
+export async function confirm(id:number,receipt:{razorpay_order_id:string;razorpay_payment_id:string;razorpay_signature:string},s:Session){
+ await ownedOrder(id,s);const saved=await read<Attempt>(`order:${s.id}:${id}`);
+ if(!saved?.payment||saved.payment.razorpayOrderId!==receipt.razorpay_order_id)throw new PublicError("This payment does not match the order.",409);
+ if(!await claim(`confirm-lock:${s.id}:${id}`,true,120))throw new PublicError("Payment is being checked. Please wait.",409);
+ try{
+  const verified=await read<boolean>(`verified:${s.id}:${id}`);
+  if(!verified){await privateApi("order/after-purchase",{order_id:id,...receipt},s.token);await save(`verified:${s.id}:${id}`,true);}
+  if(!await read(`notified:${s.id}:${id}`)){await privateApi("order/after-purchase-send-notifications",{order_id:id},s.token);await save(`notified:${s.id}:${id}`,true);}
+  await save(`order:${s.id}:${id}`,{...saved,state:"complete"});
+  const active=await read<Attempt>(`active:${s.id}`);if(active?.id===id)await command("DEL",`cooqu:web:active:${s.id}`);
+  return {ok:true};
+ }finally{await command("DEL",`cooqu:web:confirm-lock:${s.id}:${id}`);}
+}
+export async function startLaterPayment(id:number,s:Session){const order=safeOrder(await ownedOrder(id,s));if(!order.showPayment)throw new PublicError("Payment is not due for this order.",409);const payment=await paymentFor(id,s,true);await save(`order:${s.id}:${id}`,{id,state:"created",payment,method:"pay_at_delivery"} satisfies Attempt);return {payment};}
