@@ -15,6 +15,8 @@ export function safeOrder(raw:Raw){
  lines:details.map(d=>({id:number(d.dish_id),name:safeText(d.dish_name)||safeText(d.item_name)||safeText(d.name),quantity:number(d.dish_qty)||number(d.item_qty),price:number(d.dish_price_total)||number(d.total_price)})),
  deliveryStatus:safeText(load.delivery_status_label),riderName:raw.delivery_partner==="loadshare"?safeText(load.de_name):"",riderPhone:raw.delivery_partner==="loadshare"&&!closed?text(load.de_phone).replace(/[^+\d]/g,""):"",trackUrl:!closed?trackUrl:null,
  showPayment:!closed&&raw.delivery_partner==="loadshare"&&yes(load.show_payment),payAmount:number(load.pay_amount),deliveryCode:!closed&&paid&&yes(load.show_otp)?text(load.otp):null,
+ /** Reopens the same Razorpay order, which can be paid only once. */
+ canFinishPayment:["payment","unpaid"].includes(status)&&text(raw.payment_method)==="online"&&text(raw.type)!=="custom_order",
  refundStatus:safeText(object(raw.refund_data).status)||safeText(object(raw.refund_data).refund_status)};
 }
 export type SafeOrder=ReturnType<typeof safeOrder>;
@@ -31,4 +33,4 @@ export async function confirm(id:number,receipt:{razorpay_order_id:string;razorp
   return {ok:true};
  }finally{await command("DEL",`cooqu:web:confirm-lock:${s.id}:${id}`);}
 }
-export async function startLaterPayment(id:number,s:Session){const order=safeOrder(await ownedOrder(id,s));if(!order.showPayment)throw new PublicError("Payment is not due for this order.",409);const payment=await paymentFor(id,s,true);await save(`order:${s.id}:${id}`,{id,state:"created",payment,method:"pay_at_delivery"} satisfies Attempt);return {payment};}
+export async function startLaterPayment(id:number,s:Session){const order=safeOrder(await ownedOrder(id,s));if(order.canFinishPayment){const payment=await paymentFor(id,s);await save(`order:${s.id}:${id}`,{id,state:"created",payment,method:"online"} satisfies Attempt);return {payment};}if(!order.showPayment)throw new PublicError("Payment is not due for this order.",409);const payment=await paymentFor(id,s,true);await save(`order:${s.id}:${id}`,{id,state:"created",payment,method:"pay_at_delivery"} satisfies Attempt);return {payment};}

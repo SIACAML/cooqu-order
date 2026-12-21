@@ -31,7 +31,8 @@ export interface MenuSection {
 }
 
 export interface CookDetail {
-    selfDelivery: boolean;
+    /** null when unknown: the API gives it only in the cook list near a point. */
+    selfDelivery: boolean | null;
     id: number;
     name: string;
     cuisine: string;

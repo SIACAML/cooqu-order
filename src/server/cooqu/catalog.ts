@@ -188,7 +188,7 @@ async function fetchMenu(cookId: number): Promise<MenuSection[]> {
     return [...sections].map(([name, dishes]) => ({ name, dishes: [...dishes.values()] }));
 }
 
-async function fetchCook(cookId: number, lat: number | null, lng: number | null): Promise<CookDetail> {
+async function fetchCook(cookId: number, lat: number | null, lng: number | null): Promise<Omit<CookDetail, "selfDelivery">> {
     const [raw, menu] = await Promise.all([
         cooquGet<RawCookDetail>("gourmet/get-detail-guest", {
             gourmet_id: cookId,
@@ -200,7 +200,6 @@ async function fetchCook(cookId: number, lat: number | null, lng: number | null)
     ]);
     return {
         id: cookId,
-        selfDelivery: raw.delivery_preference !== "loadshare",
         name: clean(raw.gourmet_title),
         cuisine: cleanCuisine(raw.gourmet_cuisine_name),
         about: cleanText(raw.about),
@@ -244,8 +243,15 @@ const cachedCook = unstable_cache(fetchCook, ["cook-v1"], { revalidate: 120 });
 
 export const getCooksNear = (lat: number, lng: number) => cachedCooksNear(roundCoordinate(lat), roundCoordinate(lng));
 
-export const getCook = (cookId: number, lat: number | null = null, lng: number | null = null) =>
-    cachedCook(cookId, lat === null ? null : roundCoordinate(lat), lng === null ? null : roundCoordinate(lng));
+export async function getCook(cookId: number, lat: number | null = null, lng: number | null = null): Promise<CookDetail> {
+    if (lat === null || lng === null) return { ...(await cachedCook(cookId, null, null)), selfDelivery: null };
+    const [cook, near] = await Promise.all([
+        cachedCook(cookId, roundCoordinate(lat), roundCoordinate(lng)),
+        getCooksNear(lat, lng).catch((): CookCard[] => []),
+    ]);
+    // The detail reply does not say who delivers, so take it from the list.
+    return { ...cook, selfDelivery: near.find((item) => item.id === cookId)?.selfDelivery ?? null };
+}
 
 /** Not cached: today's slots shrink as time passes. */
 export const getSlots = fetchSlots;

@@ -30,6 +30,6 @@ export function CartSummary() {
 export function CartBar() {
  const lines=useCart(s=>s.lines);
  if(!lines.length)return null;
- return <Link className="cart-bar btn" href="/checkout"><span>{lines.reduce((n,l)=>n+l.quantity,0)} items ? View order</span><span>{money(lines.reduce((n,l)=>n+l.quantity*l.dish.price,0))} <ArrowRight size={18}/></span></Link>;
+ return <Link className="cart-bar btn" href="/checkout"><span>{lines.reduce((n,l)=>n+l.quantity,0)} items · View order</span><span>{money(lines.reduce((n,l)=>n+l.quantity*l.dish.price,0))} <ArrowRight size={18}/></span></Link>;
 }
 export function LoadingCards(){return <div role="status" aria-label="Finding home cooks" className="cooks">{[1,2,3,4].map(i=><div className="skeleton" key={i}/>)}</div>}

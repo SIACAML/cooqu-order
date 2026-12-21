@@ -21,7 +21,7 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{id:string;a
  }
  if(action==="repeat"){
   enabled();const point=pointSchema.parse(body),cook=await getCook(order.cookId,point.lat,point.lng);if(cook.distanceKm===null||cook.distanceKm>10)throw new PublicError("This kitchen cannot reach your area.");
-  const menu=cook.menu.flatMap(m=>m.dishes),lines=order.lines.flatMap(l=>{const dish=menu.find(d=>d.id===l.id);return dish?[{dish,quantity:Math.min(25,Math.max(1,l.quantity)),cook:{id:cook.id,name:cook.name,isOpen:cook.isOpen,selfDelivery:cook.selfDelivery}}]:[];});
+  const menu=cook.menu.flatMap(m=>m.dishes),lines=order.lines.flatMap(l=>{const dish=menu.find(d=>d.id===l.id);return dish?[{dish,quantity:Math.min(25,Math.max(1,l.quantity)),cook:{id:cook.id,name:cook.name,isOpen:cook.isOpen,selfDelivery:cook.selfDelivery??true}}]:[];});
   return privateJson({lines,unavailable:order.lines.filter(l=>!menu.some(d=>d.id===l.id)).map(l=>l.name)});
  }
  throw new PublicError("Not found",404);
