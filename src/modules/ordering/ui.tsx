@@ -4,6 +4,7 @@ import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X, Minus, Plus, ArrowRight, MapPin, ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import type { Dish } from "@/server/cooqu/types";
 import { money } from "./model";
 import { useCart } from "./store";
@@ -29,7 +30,8 @@ export function CartSummary() {
 }
 export function CartBar() {
  const lines=useCart(s=>s.lines);
- if(!lines.length)return null;
- return <Link className="cart-bar btn" href="/checkout"><span>{lines.reduce((n,l)=>n+l.quantity,0)} items · View order</span><span>{money(lines.reduce((n,l)=>n+l.quantity*l.dish.price,0))} <ArrowRight size={18}/></span></Link>;
+ const path=usePathname(),count=lines.reduce((n,l)=>n+l.quantity,0);
+ if(!count||path==="/checkout"||path.startsWith("/orders"))return null;
+ return <Link className={`cart-bar btn ${path.startsWith("/cooks/")?"beside-panel":""}`} href="/checkout"><span>{count} {count===1?"item":"items"} · View order</span><span>{money(lines.reduce((n,l)=>n+l.quantity*l.dish.price,0))} <ArrowRight size={18}/></span></Link>;
 }
 export function LoadingCards(){return <div role="status" aria-label="Finding home cooks" className="cooks">{[1,2,3,4].map(i=><div className="skeleton" key={i}/>)}</div>}

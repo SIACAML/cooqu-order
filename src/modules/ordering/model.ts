@@ -12,7 +12,7 @@ export const cities: Area[] = [
  {label:"Chennai",lat:13.0827,lng:80.2707,exact:false},
  {label:"Kolkata",lat:22.5726,lng:88.3639,exact:false},
 ];
-export const money = (value:number) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(value);
+export const money = (value:number) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:Number.isInteger(value)?0:2,maximumFractionDigits:2}).format(value);
 export const pointQuery = (area: Area) => new URLSearchParams({lat:String(area.lat),lng:String(area.lng)}).toString();
 export async function request<T>(url:string, body?:unknown):Promise<T> {
  const response = await fetch(url, body === undefined ? {} : {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
