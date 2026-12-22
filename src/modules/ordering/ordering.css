@@ -73,3 +73,9 @@
 .ordering .paid-screen .done-tick{width:72px;height:72px}
 .ordering .paid-screen h1{font-size:30px;margin-top:8px}
 .ordering .paid-screen p{color:#5E5258;font-size:17px}
+
+/* Kitchen accept window */
+.ordering .accept-timer{margin-top:18px}
+.ordering .accept-left{font-size:17px}.ordering .accept-left strong{font-size:22px;font-variant-numeric:tabular-nums;margin-right:4px}
+.ordering .accept-bar{height:8px;border-radius:8px;background:rgba(29,20,24,.08);overflow:hidden;margin:10px 0 8px}
+.ordering .accept-bar span{display:block;height:100%;background:var(--mag);transform-origin:left;transition:transform 1s linear;border-radius:8px}

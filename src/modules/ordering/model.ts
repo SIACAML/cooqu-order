@@ -26,3 +26,17 @@ export function event(name:string, values:Record<string,string|number>={}) {
  if(allowed.includes(name)) (window as Window & {dataLayer?:unknown[]}).dataLayer?.push({event:`ordering_${name}`,...values});
 }
 export const commonMode = (lines:CartLine[], mode:DeliveryMode) => lines.every(line=>line.dish.modes.includes(mode));
+
+/** Backend times are India time written as "2026-12-22 12:50:54". */
+export function istTime(value:string):number|null{
+ const m=/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(value||"");
+ if(!m)return null;const t=Date.parse(`${m[1]}T${m[2]}${m[3]||":00"}+05:30`);return Number.isNaN(t)?null:t;
+}
+/** "12:50 pm", "Tomorrow, 12:50 pm" or "23 Dec, 12:50 pm", in India time. */
+export function whenText(value:string):string{
+ const t=istTime(value);if(t===null)return value;
+ const day=(x:number)=>new Date(x).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+ const time=new Date(t).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",hour12:true}).toLowerCase();
+ const now=Date.now();if(day(t)===day(now))return time;if(day(t)===day(now+86400000))return `Tomorrow, ${time}`;
+ return `${new Date(t).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short"})}, ${time}`;
+}
