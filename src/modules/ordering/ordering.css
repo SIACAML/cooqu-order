@@ -66,3 +66,10 @@
 /* Kitchen list: short by default, all on request */
 .ordering .see-all{width:auto;margin:20px auto 0;display:flex}
 @media (max-width:720px){.ordering .cooks.all{display:grid;grid-template-columns:1fr 1fr;overflow:visible;margin:0;padding:0;gap:12px}.ordering .cooks.all .cook-card{min-height:220px;width:auto}}
+
+/* After payment: one calm screen until tracking opens */
+.ordering .paid-screen{min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;animation:paid-in 240ms var(--out) both}
+@keyframes paid-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ordering .paid-screen .done-tick{width:72px;height:72px}
+.ordering .paid-screen h1{font-size:30px;margin-top:8px}
+.ordering .paid-screen p{color:#5E5258;font-size:17px}

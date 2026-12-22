@@ -8,10 +8,15 @@ import { Shell,Quantity } from "./ui";
 import { SignIn } from "./auth";
 import { money,request,event,commonMode } from "./model";
 import { openPayment } from "./payment";
+import { Tick } from "./motion";
 import type { DaySlots } from "@/server/cooqu/types";
 import type { Attempt,Bill,CheckoutInput } from "@/server/cooqu/checkout";
 export function Checkout(){
  const cart=useCart(),{openArea,add}=useOrdering(),router=useRouter();
+ // After payment: one calm screen until the tracking page is up (no empty-cart flash in between).
+ const [finishing,setFinishing]=useState<null|"confirming"|"placed">(null);
+ // A payment closed before paying: Pay reopens the same order instead of making a new one.
+ const [unpaid,setUnpaid]=useState<{id:number;payment:NonNullable<Attempt["payment"]>;input:string}|null>(null);
  const [flat,setFlat]=useState(""),[landmark,setLandmark]=useState(""),[note,setNote]=useState(""),[payment,setPayment]=useState<"online"|"pay_at_delivery">("online");
  const [later,setLater]=useState(false),[date,setDate]=useState(""),[slots,setSlots]=useState<DaySlots|null>(null),[slot,setSlot]=useState(""),[slotError,setSlotError]=useState("");
  const [login,setLogin]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[quote,setQuote]=useState<{bill:Bill;fingerprint:string;input:string}|null>(null),[uncertain,setUncertain]=useState(false);const lock=useRef(false);
@@ -29,14 +34,22 @@ export function Checkout(){
   try{
    if(!signedIn){const auth=await request<{user:unknown}>("/api/auth/session");if(!auth.user){setLogin(true);return;}}
    if(!validQuote){const q=await request<{bill:Bill;fingerprint:string}>("/api/checkout/quote",input);setQuote({...q,input:inputKey});event("checkout");return;}
-   const result=await request<Attempt>("/api/checkout/place",{fingerprint:validQuote.fingerprint});
+   const again=unpaid&&unpaid.input===inputKey?unpaid:null;
+   const result:Attempt=again?{state:"created",id:again.id,payment:again.payment}:await request<Attempt>("/api/checkout/place",{fingerprint:validQuote.fingerprint});
    if(result.id)cart.setPendingOrder(result.id);
    if(result.state==="uncertain"||result.state==="placing"){setUncertain(true);if(result.id)router.push(`/orders/${result.id}?placed=1`);return;}
-   if(result.id&&result.payment){event("payment");const state=await openPayment(result.id,result.payment);if(state==="paid"){cart.setLines([]);event("paid");}router.push(`/orders/${result.id}?placed=1`);}
-   else if(result.id&&result.state==="complete"){cart.setLines([]);router.push(`/orders/${result.id}?placed=1`);}
+   if(result.id&&result.payment){event("payment");const track=`/orders/${result.id}`;router.prefetch(track);
+    let paidAtRazorpay=false;
+    const state=await openPayment(result.id,result.payment,undefined,()=>{paidAtRazorpay=true;setFinishing("confirming");});
+    if(state==="paid"){setFinishing("placed");event("paid");router.push(`${track}?placed=1`);setTimeout(()=>cart.setLines([]),1500);}
+    // Paid at Razorpay but our confirm did not answer: the order exists, tracking settles it.
+    else if(paidAtRazorpay){router.push(track);setTimeout(()=>cart.setLines([]),1500);}
+    else{setUnpaid({id:result.id,payment:result.payment,input:inputKey});setError("Payment was not finished. Tap Pay to try again.");}}
+   else if(result.id&&result.state==="complete"){setFinishing("placed");router.push(`/orders/${result.id}?placed=1`);setTimeout(()=>cart.setLines([]),1500);}
    else setUncertain(true);
   }catch(e){setError(e instanceof Error?e.message:"We could not finish that. Please try again.");}finally{lock.current=false;setBusy(false);}
  }
+ if(finishing)return <Shell><div className="wrap paid-screen" role="status" aria-live="polite"><Tick/><h1>Payment received</h1><p>{finishing==="confirming"?"Sending your order to the kitchen…":"Order placed. Opening tracking…"}</p></div></Shell>;
  if(!cart.lines.length)return <Shell><div className="wrap empty"><h1>Your cart is empty</h1><p>Pick a dish and it shows up here.</p><Link href="/" className="btn">Find a home cook</Link></div></Shell>;
  return <Shell><div className="wrap section"><Link href={`/cooks/${cook!.id}`} className="text-button">Back to {cook!.name}</Link><h1>Checkout</h1><div className="two-col"><div><section><h2>Delivery or pickup</h2><div className="options">{(["delivery","pickup"] as const).filter(m=>commonMode(cart.lines,m)).map(m=><button key={m} aria-pressed={cart.mode===m} onClick={()=>cart.setMode(m)}>{m==="delivery"?"Delivery":"Pickup"}<small>{m==="delivery"?"To your door":"Collect from the kitchen"}</small></button>)}</div></section>{cart.mode==="delivery"&&<section className="section"><h2>Your address</h2><label className="field">Flat or house number, building<input id="flat" value={flat} onChange={e=>setFlat(e.target.value)} autoComplete="address-line1" placeholder="B-204, Sunrise Residency"/></label><label className="field">Landmark (optional)<input value={landmark} onChange={e=>setLandmark(e.target.value)} placeholder="Opposite the park"/></label><button className="area-link" onClick={openArea}>{cart.area?.label||"Choose your area"} · Change</button></section>}<section className="section"><h2>When</h2><div className="options">{cook!.isOpen&&<button aria-pressed={!schedule} onClick={()=>setLater(false)}>As soon as ready</button>}<button aria-pressed={schedule} onClick={()=>setLater(true)}>Schedule a meal</button></div>{schedule&&<><label className="field">Date<input type="date" min={new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})} value={date} onChange={e=>{setDate(e.target.value);setSlots(null);setSlot("");}}/></label><div className="chips">{slots?.slots.map(s=><button key={s.start} aria-pressed={slot===s.start} onClick={()=>setSlot(s.start)}>{s.start} – {s.end}</button>)}</div>{slotError&&<p role="status">{slotError}</p>}<p className="fine">Slots are in India Standard Time. We check the kitchen again before you pay.</p></>}</section><section className="section"><h2>Payment</h2><div className="options"><button aria-pressed={!canLater||payment==="online"} onClick={()=>setPayment("online")}>Pay now<small>UPI or card</small></button>{canLater&&<button aria-pressed={payment==="pay_at_delivery"} onClick={()=>setPayment("pay_at_delivery")}>Pay at delivery<small>Pay online before the rider arrives. No cash.</small></button>}</div></section><label className="field">A note for the cook (optional)<textarea value={note} onChange={e=>setNote(e.target.value)} maxLength={500}/></label></div><aside className="cart-panel"><h2>Your order</h2><p className="muted">From {cook!.name}</p>{cart.lines.map(l=><div className="cart-line" key={l.dish.id}><div className="grow"><strong>{l.dish.name}</strong><p>{money(l.dish.price)}</p></div><Quantity dish={l.dish} onAdd={()=>add(l.dish,l.cook)}/></div>)}{validQuote?<><BillRows bill={validQuote.bill}/><p className="fine">Confirmed by the kitchen. Review this total before placing your order.</p></>:<p className="fine">Press Pay to sign in and get the final bill, including tax and delivery. You will review it before placing the order.</p>}{error&&<p className="error" role="alert">{error}</p>}{uncertain?<div className="note" role="status"><h3>Checking your order</h3><p>Please do not pay again. Your cart is saved while we check.</p><Link href="/orders">Check my orders</Link></div>:<button className="btn" disabled={busy} onClick={()=>void pay()}>{busy?"Checking your order…":validQuote?(input?.payment==="pay_at_delivery"?`Place order · Pay ${money(validQuote.bill.total)} later`:`Pay ${money(validQuote.bill.total)}`):"Pay · Review final bill"}</button>}<p className="fine"><a href="https://wa.me/916353593662">Need a hand? Message us.</a></p></aside></div></div>{login&&<SignIn onClose={()=>setLogin(false)} onDone={()=>{setLogin(false);void pay(true);}}/>}</Shell>;
 }
