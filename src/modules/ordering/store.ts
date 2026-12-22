@@ -10,5 +10,8 @@ type State = {
 };
 export const useCart=create<State>()(persist(set=>({
  area:null,lines:[],mode:"delivery",pendingOrder:null,
- setArea:area=>set({area}),setLines:lines=>set({lines}),setMode:mode=>set({mode}),setPendingOrder:pendingOrder=>set({pendingOrder}),
-}),{name:"cooqu-ordering-v1",skipHydration:true}));
+ // Only an exact, confirmed spot is kept: distance to each cook depends on it.
+ setArea:area=>set({area:area.exact?area:null}),setLines:lines=>set({lines}),setMode:mode=>set({mode}),setPendingOrder:pendingOrder=>set({pendingOrder}),
+}),{name:"cooqu-ordering-v1",skipHydration:true,
+ // Older visits may have saved only a city.
+ merge:(saved,current)=>{const s=(saved||{}) as Partial<State>;return {...current,...s,area:s.area?.exact?s.area:null};}}));

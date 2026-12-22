@@ -57,3 +57,8 @@
 @media(max-width:899px){.ordering .tray-dabba{width:48px;height:61px;right:16px;top:16px}}
 @media(prefers-reduced-motion:reduce){.ordering .done-tick *{stroke-dashoffset:0!important}.ordering .dabba g{opacity:1!important;transform:none!important}}
 .ordering .co-cancel{margin-top:22px}
+
+/* Location: exact spot, then confirm */
+.ordering .confirm-spot .spot{display:flex;gap:10px;align-items:flex-start;background:var(--butter);border-radius:16px;padding:16px;margin:14px 0 18px;line-height:1.4}
+.ordering .confirm-spot .spot svg{flex:none;color:var(--mag);margin-top:2px}
+.ordering .set-location{width:auto;margin-top:8px}
