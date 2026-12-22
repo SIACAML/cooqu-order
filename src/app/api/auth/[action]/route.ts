@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
-import { privateApi,privateCall,number,text } from "@/server/cooqu/private-api";
+import { privateCall,number,text } from "@/server/cooqu/private-api";
 import { sameOrigin,enabled,session,setSession,clearSession,seal,unseal,cookieOptions,privateJson,failure,PublicError,opaque } from "@/server/cooqu/security";
 import { rate,command } from "@/server/cooqu/durable";
 const phoneSchema=z.string().regex(/^[6-9]\d{9}$/);
@@ -35,7 +35,7 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{action:stri
    const challenge=(await cookies()).get("cooqu-challenge")?.value,c=challenge?unseal<Challenge>(challenge):null;
    if(!c||c.expires<Date.now())throw new PublicError("This code has expired. Request a new code.");
    const otp=z.string().regex(/^\d{4,6}$/).parse(input.otp);
-   const attempts=Number(await command("INCR",`cooqu:web:attempt:${c.id}`));if(attempts===1)await command("EXPIRE",`cooqu:web:attempt:${c.id}`,120);if(attempts>5)throw new PublicError("Too many attempts. Request a new code.",429);
+   const attempts=Number(await command("INCR",`cooqu:web:attempt:${c.id}`));if(attempts===1)await command("EXPIRE",`cooqu:web:attempt:${c.id}`,Math.max(1,Math.ceil((c.expires-Date.now())/1000)));if(attempts>5)throw new PublicError("Too many attempts. Request a new code.",429);
    if(c.isNew){
     const checked=await privateCall("user/web-signup-verify",{phone:c.phone,otp});
     if(!checked.ok||!text(checked.data.ticket))throw new PublicError(/expired/i.test(checked.message)?"This code has expired. Request a new code.":"That code did not match. Please check the SMS.",401);
@@ -44,8 +44,9 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{action:stri
     jar.set("cooqu-challenge","",{...cookieOptions,maxAge:0});
     return privateJson({needName:true});
    }
-   const data=await privateApi("user/login",{"LoginForm[phone_number]":c.phone,"LoginForm[otp]":otp,"LoginForm[is_type]":"phone","LoginForm[login_type]":"user","LoginForm[country_code]":99,"LoginForm[uuid]":c.id,"LoginForm[lat]":"","LoginForm[lng]":""});
-   if(!text(data.access_token)||!number(data.id))throw new PublicError("That code did not match. Please check the SMS.",401);
+   // privateCall, not privateApi: a refused code must read as a wrong code, not as a kitchen error.
+   const login=await privateCall("user/login",{"LoginForm[phone_number]":c.phone,"LoginForm[otp]":otp,"LoginForm[is_type]":"phone","LoginForm[login_type]":"user","LoginForm[country_code]":99,"LoginForm[uuid]":c.id,"LoginForm[lat]":"","LoginForm[lng]":""}),data=login.data;
+   if(!login.ok||!text(data.access_token)||!number(data.id))throw new PublicError(/expired/i.test(login.message)?"This code has expired. Request a new code.":"That code did not match. Please check the SMS.",401);
    await setSession({id:number(data.id),name:text(data.firstname),token:text(data.access_token)});
    (await cookies()).set("cooqu-challenge","",{...cookieOptions,maxAge:0});return privateJson({user:{name:text(data.firstname)}});
   }

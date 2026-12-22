@@ -10,15 +10,16 @@ import { useOrdering } from "./context";
 import { MorphLink } from "./motion";
 import { Shell, Plate, Quantity, Sheet, CartSummary, LoadingCards } from "./ui";
 type Cook=CartLine["cook"];
-/** Can this dish be ordered now? Open kitchen: served at this minute; closed kitchen (order for later): served on some day. Unknown until loaded. */
-function useOrderable(dish:Dish,cook:Cook){
- const {data}=useQuery({queryKey:["dish-hours",dish.id],queryFn:()=>request<{hours:DishHours}>(`/api/dishes/${dish.id}/hours`).then(d=>d.hours),staleTime:60000,refetchInterval:60000});
+/** Can this dish be ordered now? Open kitchen: served at this minute; closed kitchen (order for later): served on some day. Unknown until loaded.
+ * live=false (search results and the home dish list, which can show hundreds of dishes): no lookup here; Add still checks the hours before the dish goes in the cart. */
+function useOrderable(dish:Dish,cook:Cook,live:boolean){
+ const {data}=useQuery({queryKey:["dish-hours",dish.id],queryFn:()=>request<{hours:DishHours}>(`/api/dishes/${dish.id}/hours`).then(d=>d.hours),staleTime:300000,enabled:live});
  if(!data)return dish.modes;
  const timed=dish.modes.filter(m=>Object.keys(data[m]).length>0);
  return cook.isOpen===false?timed:timed.filter(m=>servedNow(data[m]));
 }
 export function DishRow({dish,cook,by=false}:{dish:Dish;cook:Cook;by?:boolean}){
- const [open,setOpen]=useState(false),{add}=useOrdering(),modesNow=useOrderable(dish,cook),orderable=modesNow.length>0;
+ const [open,setOpen]=useState(false),{add}=useOrdering(),modesNow=useOrderable(dish,cook,!by),orderable=modesNow.length>0;
  return <><article className="dish"><button className="dish-info" onClick={()=>setOpen(true)}><h3>{dish.isVeg===true&&<span className="veg" aria-label="Vegetarian"/>}{dish.name}</h3><p className="muted">{by?cook.name:dish.description}</p><strong>{money(dish.price)}</strong>{modesNow.length===1&&<span className="mode-label">{modesNow[0]==="pickup"?"Pickup only":"Delivery only"}{dish.modes.length>1?" right now":""}</span>}</button><div className={dish.photo?"dish-pic":""}>{dish.photo&&<button className="photo-button" aria-label={`View ${dish.name}`} onClick={()=>setOpen(true)}><Plate src={dish.photo.replace("/MEDIUM_","/THUMB_")}/></button>}{orderable?<Quantity dish={dish} onAdd={()=>add(dish,cook)}/>:<span className="not-now">Not available now</span>}</div></article>{open&&<Sheet title={dish.name} onClose={()=>setOpen(false)}>{dish.photo&&<div className="dish-tray"><Plate src={dish.photo}/></div>}<p>{dish.description}</p><p className="muted">{cook.name}. {!cook.isOpen&&"Closed now. Choose an available scheduled slot at checkout."}</p><div className="sum"><strong>{money(dish.price)}</strong>{orderable?<Quantity dish={dish} onAdd={()=>add(dish,cook)}/>:<span className="not-now">Not available now</span>}</div><Link className="btn secondary" href={`/cooks/${cook.id}`} onClick={()=>setOpen(false)}>See the full menu</Link></Sheet>}</>;
 }
 export function Browse() {
