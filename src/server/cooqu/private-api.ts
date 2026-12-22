@@ -13,11 +13,21 @@ export async function privateCall(path:string,params:Record<string,string|number
  const result=await response.json().catch(()=>null);
  return {ok:response.ok&&result?.success===true,data:object(result?.data),message:text(result?.message)};
 }
+/** Known backend refusals mapped to our own fixed wording; anything else stays generic (upstream text never reaches the browser). */
+const reasons:[RegExp,string][]=[
+ [/kitchen is currently closed/i,"The kitchen is closed right now. Choose \"Schedule a meal\" to order for later."],
+ [/not available to take any new orders/i,"This kitchen is not taking new orders right now. Please try another kitchen."],
+ [/distance is more than 10 ?km|same area to order/i,"This kitchen cannot deliver to your address. Please choose a kitchen nearer to you."],
+ [/currently unavailable|not available at this time|is not available on|dish meal is not available|item are not found/i,"A dish in your cart is not available right now. Please remove it or try another dish."],
+ [/location was not found/i,"We could not save your address. Please choose your location again."],
+ [/no cart found|cart is empty|cart parameter is empty/i,"Your cart has changed. Please refresh the page and try again."],
+];
+export function customerReason(message:string){return reasons.find(([pattern])=>pattern.test(message))?.[1]??"The kitchen could not confirm this request. Please refresh and try again.";}
 export async function privateApi(path:string,params:Record<string,string|number>,token?:string,method:"GET"|"POST"="POST"):Promise<Raw>{
  // Even authenticated GETs can change tracking, cart totals or verify-order state upstream.
  const result=await privateCall(path,params,token,method);
  // Server log only (endpoint and message, never data or tokens), so a refused step can be traced.
- if(!result.ok){console.warn(`[cooqu] ${path} refused: ${result.message.slice(0,200)}`);throw new PublicError("The kitchen could not confirm this request. Please refresh and try again.",409);}
+ if(!result.ok){console.warn(`[cooqu] ${path} refused: ${result.message.slice(0,200)}`);throw new PublicError(customerReason(result.message),409);}
  // Never propagate an upstream message or response to the browser.
  return result.data;
 }
