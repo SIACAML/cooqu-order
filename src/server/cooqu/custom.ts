@@ -124,8 +124,8 @@ export async function confirmOffer(id:number,receipt:{razorpay_order_id:string;r
  try{
   if(saved.state==="created"){
    const accepted=await privateCall("order/custom-order-status",{offer_id:saved.offerId,delivery_type:saved.mode,payment_method:"online",created_at:istStamp(),wallet:0,...saved.values,...receipt},s.token);
-   // A lost reply: the backend may have accepted it already. The order then left "payment".
-   if(!accepted.ok&&text((await ownedOrder(id,s)).order_status)==="payment")throw new PublicError("Your payment could not be confirmed yet. If money left your account, message us on WhatsApp.",409);
+   // A lost reply: the backend may have accepted it already. The order then left "payment" (reported as "unpaid" on some servers).
+   if(!accepted.ok&&["payment","unpaid"].includes(text((await ownedOrder(id,s)).order_status)))throw new PublicError("Your payment could not be confirmed yet. If money left your account, message us on WhatsApp.",409);
    await save(key,{...saved,state:"accepted"} satisfies CoAttempt);
   }
   await privateApi("order/after-purchase",{order_id:id,...receipt},s.token);

@@ -23,6 +23,8 @@ const geistMono = Geist_Mono({
 export const viewport: Viewport = { width: "device-width", initialScale: 1, interactiveWidget: "resizes-content" };
 
 export const metadata: Metadata = {
+  // Relative canonical and share URLs resolve against the live domain, not the build host.
+  metadataBase: new URL("https://order.cooqu.co.in"),
   title: "CooQu | Authentic Homemade Food Experiences",
   description: "CooQu connects you with talented home cooks for custom meals, catering, and theme-based dining. Discover the joy of home-cooked goodness.",
   verification: {
