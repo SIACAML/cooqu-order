@@ -62,3 +62,7 @@
 .ordering .confirm-spot .spot{display:flex;gap:10px;align-items:flex-start;background:var(--butter);border-radius:16px;padding:16px;margin:14px 0 18px;line-height:1.4}
 .ordering .confirm-spot .spot svg{flex:none;color:var(--mag);margin-top:2px}
 .ordering .set-location{width:auto;margin-top:8px}
+
+/* Kitchen list: short by default, all on request */
+.ordering .see-all{width:auto;margin:20px auto 0;display:flex}
+@media (max-width:720px){.ordering .cooks.all{display:grid;grid-template-columns:1fr 1fr;overflow:visible;margin:0;padding:0;gap:12px}.ordering .cooks.all .cook-card{min-height:220px;width:auto}}
