@@ -147,3 +147,15 @@
 .ordering .menu-preview li span+span{flex:none;font-weight:500;color:#5A4C52}
 .ordering .menu-preview .more{font-weight:500;color:#5A4C52}
 .ordering .cook-card .initial{margin:auto;display:grid;place-items:center;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.6);font-size:56px;font-weight:700;color:#5A4C52}
+.ordering .confirm-spot .far-note{margin:4px 0 2px;padding:12px 14px;border-radius:14px;background:#FFF4D6;color:#5A3B00;font-size:14px;line-height:1.45}
+.ordering .confirm-spot .far-note strong{display:block;margin-bottom:2px;color:#3D2800}
+
+/* Payment choice: only after the kitchen's bill, right above the Pay button */
+.ordering .pay-choice{display:grid;gap:8px;margin:14px 0 4px}
+.ordering .pay-choice .label{margin:0 0 2px;font-size:14px;font-weight:600}
+.ordering .pay-choice button{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px 14px;border-radius:14px;border:1px solid rgba(29,20,24,.16);background:#fff;color:inherit;font:inherit;cursor:pointer}
+.ordering .pay-choice button[aria-checked=true]{border:2px solid #1D1418;padding:11px 13px;background:#FBF7F8}
+.ordering .pay-choice strong{display:block;font-size:15px}
+.ordering .pay-choice small{display:block;font-size:13px;color:#5A4C52;margin-top:2px}
+.ordering .pay-choice .dot{flex:none;width:18px;height:18px;margin-top:2px;border-radius:50%;border:2px solid #8A7D83}
+.ordering .pay-choice button[aria-checked=true] .dot{border:5px solid #E0004D}
