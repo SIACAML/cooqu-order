@@ -12,3 +12,29 @@
 @media(min-width:900px){.cart-bar.beside-panel{display:none}}
 .ordering .two-col h2+.options{margin-top:14px}
 .ordering .plate{background:#EADFE3}
+
+/* Custom order */
+.ordering .co .lead{font-size:18px;max-width:60ch;margin:6px 0 26px;color:#4A3B41}
+.ordering .co-kinds{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
+.ordering .co-diet{grid-template-columns:repeat(3,1fr)}
+.ordering .co-diet,.ordering .co-small{margin:12px 0}
+.ordering .co-small button{min-height:44px;padding:8px 14px}
+.ordering .co-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.ordering .co textarea,.ordering .co select{width:100%;font:inherit}
+.ordering .co-side{align-self:start;position:sticky;top:90px}
+.ordering .co-wait{background:var(--butter);border-radius:24px;padding:28px;margin-top:22px;max-width:560px;position:relative}
+.ordering .co-wait .btn{margin-top:16px}
+.ordering .co-pulse{display:block;width:14px;height:14px;border-radius:50%;background:var(--mag);margin-bottom:14px;animation:co-pulse 1.6s var(--out) infinite}
+@keyframes co-pulse{0%{box-shadow:0 0 0 0 #DF005266}100%{box-shadow:0 0 0 16px #DF005200}}
+.ordering .co-count{margin-top:22px}
+.ordering .co-offers{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:18px;margin-top:14px}
+.ordering .co-offer{background:#fff;border-radius:24px;padding:20px;box-shadow:inset 0 0 0 1px var(--line);animation:serve 420ms var(--out) both}
+.ordering .co-offer header{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.ordering .co-offer header h3{margin:0;font-size:18px}
+.ordering .co-offer .btn{width:100%;margin-top:14px}
+.ordering .co-cook{width:56px;height:56px;position:static;animation:none}
+.ordering .co-best{margin-left:auto;background:var(--rose);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+.ordering .co-skel{height:220px;border-radius:24px}
+.ordering .small{font-size:13px}
+@media (max-width:899px){.ordering .co-side{position:static}}
+@media (prefers-reduced-motion:reduce){.ordering .co-pulse,.ordering .co-offer{animation:none}}

@@ -61,7 +61,7 @@ interface RawSlotDay {
 const clean = (text: unknown) => (typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "");
 
 /** Some cooks write their own phone number in the text. Private, so it is not shown. */
-const cleanText = (text: unknown) =>
+export const cleanText = (text: unknown) =>
     clean(text).replace(/(?:\+?91[\s-]?|\b0)?\b[6-9]\d{4}[\s-]?\d{5}\b/g, "").replace(/\s+/g, " ").trim();
 
 const toNumber = (value: unknown) => {
@@ -74,7 +74,7 @@ const cleanCuisine = (text: unknown) =>
     [...new Set(clean(text).split(",").map((part) => part.trim()).filter(Boolean))].join(", ");
 
 /** Default images from the API's app-configuration folder are placeholders, not food. */
-function photoOf(images: RawImage[] | RawImage | null | undefined): string | null {
+export function photoOf(images: RawImage[] | RawImage | null | undefined): string | null {
     const list = Array.isArray(images) ? images : images ? [images] : [];
     const image = list.find((item) => item.path && !item.path.includes("/app-configuration/"));
     return image ? image.other_image?.MEDIUM_ || image.path || null : null;
