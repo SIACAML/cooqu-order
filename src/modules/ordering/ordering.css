@@ -96,3 +96,21 @@
 .ordering .pill.good{background:#DDF3E4;color:#15713F}
 .ordering .pill.bad{background:#FDE3E6;color:#A3122B}
 .ordering .pill.quiet{background:#F1EDEF;color:#5E5258}
+
+/* Date and time pickers */
+.ordering .picker{margin-top:16px}
+.ordering .picker-label{font-weight:600;margin-bottom:8px}
+.ordering .day-strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.ordering .day-strip button{flex:none;scroll-snap-align:start;min-width:68px;padding:10px 8px;border:1px solid #DCD2D6;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.15;transition:background 140ms var(--out),border-color 140ms var(--out)}
+.ordering .day-strip .dow,.ordering .day-strip .mon{font-size:12px;color:#6B5E64}
+.ordering .day-strip strong{font-size:20px}
+.ordering .day-strip button.on{background:var(--mag);border-color:var(--mag);color:#fff}
+.ordering .day-strip button.on .dow,.ordering .day-strip button.on .mon{color:rgba(255,255,255,.85)}
+.ordering .time-group{margin-top:10px}.ordering .time-group .fine{margin-bottom:6px}
+.ordering .time-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ordering .time-chips button{min-height:42px;padding:8px 14px;border:1px solid #DCD2D6;border-radius:12px;background:#fff;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;transition:background 140ms var(--out),border-color 140ms var(--out)}
+.ordering .time-chips button.on{background:var(--mag);border-color:var(--mag);color:#fff}
+.ordering .time-chips button:disabled{opacity:.35;cursor:not-allowed}
+.ordering .day-strip button:focus-visible,.ordering .time-chips button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ordering .picked{display:flex;align-items:center;gap:8px;margin-top:14px;padding:12px 14px;border-radius:14px;background:#DDF3E4;color:#15713F}
+.ordering .picked strong{color:#0F4F2C}

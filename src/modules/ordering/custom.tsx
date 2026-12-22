@@ -1,4 +1,6 @@
 "use client";
+import { DayStrip,TimeGroups,dayLabel,clock,istDay } from "./pickers";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useRef,useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,7 +19,12 @@ const kinds=["Dish","Catering","Snack","Bakery","Sweet dish"] as const;
 const kindNote:Record<(typeof kinds)[number],string>={Dish:"A meal or a dish","Catering":"Food for a party","Snack":"Starters, chaat, tea-time",Bakery:"Cakes, breads, cookies","Sweet dish":"Mithai and desserts"};
 const cuisines=["Indian","North Indian","South Indian","Punjabi","Gujarati Special","Chinese","Italian","Fast Food","Breakfast"] as const;
 const units=["plate","kg","pcs","dozen","gm","ltr","ml"] as const;
-const istDay=(offset=0)=>new Date(Date.now()+offset*86400000).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+/** Every half hour from 7 am to 10:30 pm; today, only times at least 2 hours away. */
+function timeChoices(day:string){
+ const soonest=Date.now()+2*3600000;
+ return Array.from({length:32},(_,i)=>{const h=7+Math.floor(i/2),m=i%2?30:0,value=`${String(h).padStart(2,"0")}:${m?"30":"00"}`;
+  return {value,label:clock(value),disabled:Date.parse(`${day}T${value}:00+05:30`)<soonest};});
+}
 type Mode="delivery"|"pickup";
 
 /** Tell cooks what you want; they reply with a price. */
@@ -50,7 +57,7 @@ export function CustomRequest(){
     <div className="options co-diet" role="group" aria-label="Food type">{([["veg","Veg"],["egg","Egg"],["nonveg","Non-veg"]] as const).map(([v,l])=><button key={v} aria-pressed={diet===v} onClick={()=>setDiet(v)}>{l}</button>)}</div>
     <div className="co-row"><label className="field">Quantity<input inputMode="decimal" value={quantity} onChange={e=>setQuantity(e.target.value.replace(/[^\d.]/g,""))}/></label><label className="field">Unit<select value={unit} onChange={e=>setUnit(e.target.value as typeof unit)}>{units.map(u=><option key={u}>{u}</option>)}</select></label><label className="field">People<input inputMode="numeric" value={people} onChange={e=>setPeople(e.target.value.replace(/\D/g,""))}/></label></div>
    </section>
-   <section className="section"><h2>When do you need it?</h2><div className="co-row"><label className="field">Date<input type="date" value={date} min={istDay()} max={istDay(60)} onChange={e=>setDate(e.target.value)}/></label><label className="field">Time<input type="time" value={time} step={900} onChange={e=>setTime(e.target.value)}/></label></div><p className="muted">At least 2 hours from now, so cooks can reply and cook.</p></section>
+   <section className="section"><h2>When do you need it?</h2><p className="muted">At least 2 hours from now, so cooks can reply and cook.</p><DayStrip value={date} onChange={day=>{setDate(day);if(timeChoices(day).find(c=>c.value===time)?.disabled)setTime("");}} days={30}/><TimeGroups value={time} onChange={setTime} choices={timeChoices(date)}/>{time&&<p className="picked"><Check size={18} strokeWidth={3}/>Needed by <strong>{dayLabel(date,true)}, {clock(time)}</strong></p>}</section>
    <section className="section"><h2>Delivery or pickup</h2><p className="muted">Pick both if either works. Cooks quote for what they can do.</p><div className="options">{(["delivery","pickup"] as const).map(m=><button key={m} aria-pressed={modes.includes(m)} onClick={()=>toggle(m)}>{m==="delivery"?"Delivery":"Pickup"}<small>{m==="delivery"?"To your door":"Collect from the kitchen"}</small></button>)}</div>
     {modes.includes("delivery")&&<><label className="field">Flat or house number, building<input value={flat} onChange={e=>setFlat(e.target.value)} autoComplete="address-line1" placeholder="B-204, Sunrise Residency"/></label><label className="field">Landmark (optional)<input value={landmark} onChange={e=>setLandmark(e.target.value)} placeholder="Opposite the park"/></label></>}
     <button className="area-link" onClick={openArea}>{area?.label||"Choose your area"} · Change</button>
