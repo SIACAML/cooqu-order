@@ -2,10 +2,23 @@
 import { useEffect,useState } from "react";
 import { Sheet } from "./ui";
 import { request,event } from "./model";
+type Step="phone"|"code"|"name";
+const titles:Record<Step,string>={phone:"Your mobile number",code:"Enter the code",name:"What's your name?"};
+/** Mobile number, SMS code and, for a new customer only, a name. Nothing else is asked. */
 export function SignIn({onDone,onClose}:{onDone:()=>void;onClose:()=>void}){
- const [phone,setPhone]=useState(""),[otp,setOtp]=useState(""),[sent,setSent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[seconds,setSeconds]=useState(0);
+ const [step,setStep]=useState<Step>("phone"),[phone,setPhone]=useState(""),[otp,setOtp]=useState(""),[name,setName]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[seconds,setSeconds]=useState(0),[life,setLife]=useState(60);
  useEffect(()=>{if(seconds<=0)return;const timer=setTimeout(()=>setSeconds(seconds-1),1000);return()=>clearTimeout(timer);},[seconds]);
- async function send(){setBusy(true);setError("");try{await request("/api/auth/otp",{phone});setSent(true);setSeconds(60);}catch(e){setError(e instanceof Error?e.message:"Please try again.");}finally{setBusy(false);}}
- async function verify(){setBusy(true);setError("");try{await request("/api/auth/verify",{otp});event("login");onDone();}catch{setError("That code could not be verified. Check the SMS, or request a new code when it expires.");}finally{setBusy(false);}}
- return <Sheet title={sent?"Enter your code":"Your mobile number"} onClose={onClose}><p className="muted">{sent?`Sent to +91 ${phone}. Your code expires in 60 seconds.`:"Your CooQu orders come back with the same mobile number."}</p><form onSubmit={e=>{e.preventDefault();void(sent?verify():send());}}>{sent?<label className="field">Code from your SMS<input autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} maxLength={6} onChange={e=>setOtp(e.target.value.replace(/\D/g,""))}/></label>:<label className="field">Mobile number<input autoFocus type="tel" inputMode="numeric" autoComplete="tel-national" value={phone} maxLength={10} onChange={e=>setPhone(e.target.value.replace(/\D/g,""))}/></label>}{error&&<p className="error" role="alert">{error}</p>}<button disabled={busy||(sent?otp.length<4:phone.length!==10)} className="btn">{busy?"Checking…":sent?"Continue":"Send code"}</button></form>{sent&&<><button className="text-button" disabled={seconds>0||busy} onClick={()=>void send()}>{seconds>0?`Resend in ${seconds}s`:"Send a new code"}</button><button className="text-button" onClick={()=>{setSent(false);setOtp("");}}>Change number</button></>}</Sheet>;
+ async function run(job:()=>Promise<void>){if(busy)return;setBusy(true);setError("");try{await job();}catch(e){setError(e instanceof Error?e.message:"Please try again.");}finally{setBusy(false);}}
+ const send=()=>run(async()=>{const r=await request<{expiresIn:number}>("/api/auth/otp",{phone});setLife(Math.round(r.expiresIn/60)||1);setOtp("");setStep("code");setSeconds(60);});
+ const verify=()=>run(async()=>{const r=await request<{needName?:boolean}>("/api/auth/verify",{otp});if(r.needName){setStep("name");return;}event("login");onDone();});
+ const finish=()=>run(async()=>{await request("/api/auth/name",{firstname:name});event("login");onDone();});
+ const ready=step==="phone"?phone.length===10:step==="code"?otp.length===6:name.trim().length>=2;
+ const note=step==="phone"?"Used CooQu before? Your orders come back with the same number.":step==="code"?`Sent to +91 ${phone.slice(0,5)} ${phone.slice(5)}. The code works for ${life} minute${life>1?"s":""}.`:"So the cook knows who they're cooking for.";
+ return <Sheet title={titles[step]} onClose={onClose}><p className="muted">{note}</p><form onSubmit={e=>{e.preventDefault();if(ready)void(step==="phone"?send():step==="code"?verify():finish());}}>
+  {step==="phone"&&<label className="field">Mobile number<input autoFocus type="tel" inputMode="numeric" autoComplete="tel-national" value={phone} maxLength={10} placeholder="98450 12345" onChange={e=>setPhone(e.target.value.replace(/\D/g,""))}/></label>}
+  {step==="code"&&<label className="field">Code from your SMS<input autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} maxLength={6} onChange={e=>setOtp(e.target.value.replace(/\D/g,""))}/></label>}
+  {step==="name"&&<label className="field">Name<input autoFocus autoComplete="given-name" value={name} maxLength={30} placeholder="Priya" onChange={e=>setName(e.target.value)}/></label>}
+  {error&&<p className="error" role="alert">{error}</p>}
+  <button disabled={busy||!ready} className="btn">{busy?"Checking…":step==="phone"?"Send code":"Continue"}</button></form>
+  {step==="code"&&<><button className="text-button" disabled={seconds>0||busy} onClick={()=>void send()}>{seconds>0?`New code in ${seconds} s`:"Send a new code"}</button><button className="text-button" onClick={()=>{setStep("phone");setOtp("");setError("");}}>Change number</button></>}</Sheet>;
 }
