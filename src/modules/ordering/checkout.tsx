@@ -29,7 +29,9 @@ export function Checkout(){
  useEffect(()=>{if(!schedule||!date||!firstId)return;let ignore=false;request<{day:DaySlots|null}>(`/api/dishes/${firstId}/slots?date=${date}&mode=${cart.mode}`).then(d=>{if(!ignore){setSlots(d.day);setSlot("");setSlotError(d.day?"":"No slots available on this day. Choose another date.");}}).catch(()=>{if(!ignore){setSlots(null);setSlotError("We could not check the slots. Please choose the date again.");}});return()=>{ignore=true;};},[schedule,date,firstId,cart.mode]);
  const selected=slots?.slots.find(s=>s.start===slot),base=cart.area&&cook?{cookId:cook.id,lines:cart.lines.map(l=>({id:l.dish.id,quantity:l.quantity})),area:cart.area,flat,landmark,mode:cart.mode,note,schedule:schedule&&selected?{date,start:selected.start,end:selected.end}:null}:null;
  const baseKey=JSON.stringify(base),canLater=cart.mode==="delivery"&&laterKey===baseKey;
- const input:CheckoutInput|null=base?{...base,payment:canLater?payment:"online"}:null;
+ const order=base?{...base,payment:canLater?payment:"online"}:null,orderKey=JSON.stringify(order);
+ // Same order after a closed payment: Pay reopens it. Changed order: it replaces the unpaid one.
+ const input:CheckoutInput|null=order?{...order,...(unpaid&&unpaid.input!==orderKey?{replaces:unpaid.id}:{})}:null;
  const inputKey=JSON.stringify(input),validQuote=quote?.input===inputKey?quote:null;
  async function pay(signedIn=false){
   if(lock.current)return;
@@ -40,7 +42,7 @@ export function Checkout(){
   try{
    if(!signedIn){const auth=await request<{user:unknown}>("/api/auth/session");if(!auth.user){setLogin(true);return;}}
    if(!validQuote){const q=await request<{bill:Bill;fingerprint:string}>("/api/checkout/quote",input);setQuote({...q,input:inputKey});setLaterKey(q.bill.canPayLater?baseKey:null);event("checkout");return;}
-   const again=unpaid&&unpaid.input===inputKey?unpaid:null;
+   const again=unpaid&&unpaid.input===orderKey?unpaid:null;
    const result:Attempt=again?{state:"created",id:again.id,payment:again.payment}:await request<Attempt>("/api/checkout/place",{fingerprint:validQuote.fingerprint});
    if(result.id)cart.setPendingOrder(result.id);
    if(result.state==="uncertain"||result.state==="placing"){setUncertain(true);if(result.id)router.push(`/orders/${result.id}?placed=1`);return;}
@@ -50,7 +52,7 @@ export function Checkout(){
     if(state==="paid"){setFinishing("placed");event("paid");router.push(`${track}?placed=1`);setTimeout(()=>cart.setLines([]),1500);}
     // Paid at Razorpay but our confirm did not answer: the order exists, tracking settles it.
     else if(paidAtRazorpay){router.push(track);setTimeout(()=>cart.setLines([]),1500);}
-    else{setUnpaid({id:result.id,payment:result.payment,input:inputKey});setError("Payment was not finished. Tap Pay to try again.");}}
+    else{setUnpaid({id:result.id,payment:result.payment,input:orderKey});setError("Payment was not finished. Tap Pay to try again.");}}
    else if(result.id&&result.state==="complete"){setFinishing("placed");router.push(`/orders/${result.id}?placed=1`);setTimeout(()=>cart.setLines([]),1500);}
    else setUncertain(true);
   }catch(e){setError(e instanceof Error?e.message:"We could not finish that. Please try again.");}finally{lock.current=false;setBusy(false);}
