@@ -30,8 +30,8 @@ export function Checkout(){
  const selected=slots?.slots.find(s=>s.start===slot),base=cart.area&&cook?{cookId:cook.id,lines:cart.lines.map(l=>({id:l.dish.id,quantity:l.quantity})),area:cart.area,flat,landmark,mode:cart.mode,note,schedule:schedule&&selected?{date,start:selected.start,end:selected.end}:null}:null;
  const baseKey=JSON.stringify(base),canLater=cart.mode==="delivery"&&laterKey===baseKey;
  const order=base?{...base,payment:canLater?payment:"online"}:null,orderKey=JSON.stringify(order);
- // Same order after a closed payment: Pay reopens it. Changed order: it replaces the unpaid one.
- const input:CheckoutInput|null=order?{...order,...(unpaid&&unpaid.input!==orderKey?{replaces:unpaid.id}:{})}:null;
+ // Same order after a closed payment: Pay reopens it instead of making a second one.
+ const input:CheckoutInput|null=order;
  const inputKey=JSON.stringify(input),validQuote=quote?.input===inputKey?quote:null;
  // A new payment choice needs the kitchen's bill for it: fetch it straight away instead of asking for another tap.
  // pay() is read on the render that set requote, so it already sees the new payment choice.

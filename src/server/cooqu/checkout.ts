@@ -12,8 +12,6 @@ export const checkoutSchema=z.object({
  area:pointSchema.extend({label:z.string().trim().min(5).max(500)}),flat:z.string().trim().max(160),landmark:z.string().trim().max(200),
  mode:z.enum(["delivery","pickup"]),payment:z.enum(["online","pay_at_delivery"]),note:z.string().max(500),
  schedule:z.object({date:z.iso.date(),start:slotTime,end:slotTime}).nullable(),
- // The unpaid order this one replaces: the customer closed its payment, then changed the order.
- replaces:z.number().int().positive().optional(),
 });
 export type CheckoutInput=z.infer<typeof checkoutSchema>;
 export type Bill={food:number;tax:number;delivery:number;discount:number;rounding:number;total:number;canPayLater:boolean;cartId:number;partner:string};
@@ -53,25 +51,16 @@ async function schedule(input:CheckoutInput,cartId:number,s:Session){
  rows.forEach((line,i)=>{for(const [key,value] of Object.entries({item_qty:line.quantity,created_at:chosen.date,start_time:chosen.start,end_time:chosen.end,type:"schedule",...(varied?{item_id:line.id}:{})}))body[`CartDetails[${i}][${key}]`]=value;});
  await privateApi("dish/add-item-cart",body,s.token);
 }
-const HOLD_MS=15*60000;
 /**
- * One unfinished order at a time, so a retry cannot create a second one. The hold ends once the
- * order has moved on, or after 15 minutes: a closed payment must not stop the customer for days.
+ * A new bill starts a new order: whatever the last checkout left behind (an unpaid order, a closed payment) no longer
+ * blocks the customer. Double taps are still safe: place() returns the order already made for the same bill.
  */
-async function releaseFinished(s:Session,replaces?:number){
- const active=await read<Attempt>(`active:${s.id}`);if(!active)return;
- let free=Date.now()-(active.at??0)>HOLD_MS;
- if(!free&&active.id){const raw=await privateApi("order/order-data",{order_id:active.id},s.token,"GET"),status=text(raw.order_status),own=number(raw.user_id)===s.id,open=["payment","unpaid"].includes(status);
-  // Free once the order moved on, or when the customer replaces this still-unpaid order with a changed one.
-  free=own&&(!open||replaces===active.id);}
- if(!free)throw new PublicError("Your last order is not finished. Open Orders to finish its payment, or try again in 15 minutes.",409);
- await command("DEL",`cooqu:web:active:${s.id}`);
-}
+async function releaseFinished(s:Session){await command("DEL",`cooqu:web:active:${s.id}`);}
 export async function quote(input:CheckoutInput,s:Session){
  await validate(input);
  if(!await claim(`cart-lock:${s.id}`,true,90))throw new PublicError("Your cart is being updated. Please wait.",409);
  try{
-  await releaseFinished(s,input.replaces);
+  await releaseFinished(s);
   // An empty cart answers "Cart not found": nothing to clear, so that is fine.
   const cleared=await privateCall("dish/remove-full-cart",{},s.token,"GET");
   if(!cleared.ok&&!/cart not found/i.test(cleared.message)){console.warn(`[cooqu] dish/remove-full-cart refused: ${cleared.message.slice(0,200)}`);throw new PublicError("The kitchen could not confirm this request. Please refresh and try again.",409);}
