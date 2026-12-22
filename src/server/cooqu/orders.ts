@@ -1,12 +1,16 @@
 import "server-only";
-import { privateApi,array,object,text,number,type Raw } from "./private-api";
+import { privateApi,privateCall,array,object,text,number,type Raw } from "./private-api";
 import { PublicError,type Session } from "./security";
 import { read,save,claim,command } from "./durable";
 import { paymentFor,type Attempt } from "./checkout";
 export const terminal=["done","cancel","reject","timeout","payment_fail","refund_apply","refund_success","return"];
 const yes=(v:unknown)=>v===true||v===1||v==="1";
 const safeText=(v:unknown)=>text(v).replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"").replace(/(?:\+?91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/g,"").trim();
-export async function ownedOrder(id:number,s:Session){const raw=await privateApi("order/order-data",{order_id:id},s.token,"GET");if(number(raw.user_id)!==s.id)throw new PublicError("Order not found.",404);return raw;}
+export async function ownedOrder(id:number,s:Session){
+ const r=await privateCall("order/order-data",{order_id:id},s.token,"GET");
+ // An unknown number answers "Invalid ID": that is a missing order, not a kitchen problem.
+ if(!r.ok){if(/invalid id|not found/i.test(r.message))throw new PublicError("Order not found.",404);console.warn(`[cooqu] order/order-data refused: ${r.message.slice(0,200)}`);throw new PublicError("The kitchen could not confirm this request. Please refresh and try again.",409);}
+ const raw=r.data;if(number(raw.user_id)!==s.id)throw new PublicError("Order not found.",404);return raw;}
 /** Same rules as the app: normal orders while "pending"; custom orders until the cook starts (app CustomOrderDetails);
  * with a delivery partner, not once the partner says no (rider picked it up). */
 const customClosed=["timeout","done","accept","ready","status_refund_success","cancel","payment_fail","reject"];
