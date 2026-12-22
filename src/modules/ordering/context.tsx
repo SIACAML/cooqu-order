@@ -43,6 +43,7 @@ export function OrderingProvider({children}:{children:ReactNode}) {
  }
  async function choose(area:Area){
   const {lines,setArea}=useCart.getState();
+  if(pending&&!area.exact)throw Error("Please use your location or search your building, so we can check the distance.");
   if(lines.length){
    const {cook}=await request<{cook:CookDetail}>(`/api/cooks/${lines[0].cook.id}?${pointQuery(area)}`);
    if(cook.distanceKm===null||cook.distanceKm>10){throw Error("Your current kitchen cannot reach this area. Keep this area, or remove the dishes from your cart before changing it.");}
@@ -50,5 +51,5 @@ export function OrderingProvider({children}:{children:ReactNode}) {
   setArea(area);setAreaOpen(false);event("area_selected");
   if(pending){const wanted=pending;setPending(null);await add(wanted.dish,wanted.cook,true);}
  }
- return <OrderingContext.Provider value={{openArea:()=>{setPending(null);setAreaOpen(true);},add:(d,c)=>void add(d,c)}}>{children}{areaOpen&&<Sheet title={pending?`Where should we send ${pending.dish.name}?`:"Where are you?"} onClose={()=>{setAreaOpen(false);setPending(null);}}><AreaPicker onChoose={choose}/></Sheet>}{replacement&&<Sheet title="Start a new order?" onClose={()=>setReplacement(null)}><p>One order comes from one kitchen, with one delivery method. Replace your current cart with {replacement.dish.name} from {replacement.cook.name}?</p><button className="btn" onClick={()=>{insert(replacement,true);setReplacement(null);}}>Replace cart and add dish</button><button className="btn secondary" onClick={()=>setReplacement(null)}>Keep my order</button></Sheet>}{notice&&<Sheet title="Let's check your order" onClose={()=>setNotice("")}><p role="status">{notice}</p><button className="btn" onClick={()=>setNotice("")}>Got it</button></Sheet>}</OrderingContext.Provider>;
+ return <OrderingContext.Provider value={{openArea:()=>{setPending(null);setAreaOpen(true);},add:(d,c)=>void add(d,c)}}>{children}{areaOpen&&<Sheet title={pending?`Where should we send ${pending.dish.name}?`:"Where are you?"} onClose={()=>{setAreaOpen(false);setPending(null);}}><AreaPicker onChoose={choose} exact={!!pending}/></Sheet>}{replacement&&<Sheet title="Start a new order?" onClose={()=>setReplacement(null)}><p>One order comes from one kitchen, with one delivery method. Replace your current cart with {replacement.dish.name} from {replacement.cook.name}?</p><button className="btn" onClick={()=>{insert(replacement,true);setReplacement(null);}}>Replace cart and add dish</button><button className="btn secondary" onClick={()=>setReplacement(null)}>Keep my order</button></Sheet>}{notice&&<Sheet title="Let's check your order" onClose={()=>setNotice("")}><p role="status">{notice}</p><button className="btn" onClick={()=>setNotice("")}>Got it</button></Sheet>}</OrderingContext.Provider>;
 }
