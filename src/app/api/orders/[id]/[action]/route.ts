@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { sameOrigin,enabled,requireSession,privateJson,failure,PublicError } from "@/server/cooqu/security";
-import { privateApi,number } from "@/server/cooqu/private-api";
+import { privateApi,privateCall,number } from "@/server/cooqu/private-api";
 import { ownedOrder,safeOrder,confirm,startLaterPayment } from "@/server/cooqu/orders";
 import { getCook } from "@/server/cooqu/catalog";
 import { pointSchema } from "@/server/cooqu/http";
@@ -12,7 +12,11 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{id:string;a
  if(action==="pay")return privateJson(await startLaterPayment(id,s));
  if(action==="cancel"){
   if(!order.canCancel)throw new PublicError(order.terminal?"This order is already closed.":"The kitchen has already started. Please contact support.",409);
-  const reason=z.string().trim().min(3).max(300).parse(body.reason);await privateApi("order/order-cancellation",{"OrderCancellation[order_id]":id,"OrderCancellation[reason]":reason},s.token);return privateJson({ok:true});
+  const reason=z.string().trim().min(3).max(300).parse(body.reason);
+  const done=await privateCall("order/order-cancellation",{"OrderCancellation[order_id]":id,"OrderCancellation[reason]":reason},s.token);
+  // The backend cancels only after refunding; when that refund fails (e.g. already refunded by hand) the order stays open.
+  if(!done.ok)throw new PublicError(/could not refund/i.test(done.message)?`We could not cancel this order because its refund did not go through. Please message support with order #${id}.`:"We could not cancel this order. Please refresh and try again.",409);
+  return privateJson({ok:true});
  }
  if(action==="review"){
   if(order.status!=="done")throw new PublicError("You can review a meal after it is delivered.");
