@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { cooquGet, CooquApiError, TIMEZONE } from "./client";
-import type { CookCard, CookDetail, DaySlots, DeliveryMode, Dish, MenuSection } from "./types";
+import type { CookCard, CookDetail, DaySlots, DeliveryMode, Dish, DishHours, MenuSection } from "./types";
 
 export const MAX_DISTANCE_KM = 10;
 const PAGES_AT_ONCE = 5;
@@ -50,7 +50,7 @@ interface RawMenu {
 }
 interface RawDishDays {
     gourmet_id?: number | string;
-    time?: Partial<Record<DeliveryMode, { day_id: number; day_name: string; status?: string }[]>>;
+    time?: Partial<Record<DeliveryMode, { day_id: number; day_name: string; status?: string; time_slots?: { start_time?: string; end_time?: string; status?: string }[] }[]>>;
 }
 interface RawSlotDay {
     id: number;
@@ -254,6 +254,24 @@ export async function getCook(cookId: number, lat: number | null = null, lng: nu
     // The detail reply does not say who delivers, so take it from the list.
     return { ...cook, selfDelivery: near.find((item) => item.id === cookId)?.selfDelivery ?? null };
 }
+
+/** A dish's weekly serving windows per mode, as "HH:MM" pairs by weekday (kitchen's local time, IST). */
+async function fetchDishHours(dishId: number): Promise<DishHours> {
+    const dish = await cooquGet<RawDishDays>("dish/get-dish-guest", { dish_id: dishId, timezone: TIMEZONE });
+    const hours: DishHours = { delivery: {}, pickup: {} };
+    for (const mode of ["delivery", "pickup"] as const) {
+        for (const day of dish.time?.[mode] ?? []) {
+            if (day.status === "inactive") continue;
+            const windows = (day.time_slots ?? [])
+                .filter((slot) => slot.status !== "inactive" && slot.start_time && slot.end_time)
+                .map((slot) => [slot.start_time!.slice(0, 5), slot.end_time!.slice(0, 5)] as [string, string]);
+            if (windows.length) hours[mode][day.day_name.toLowerCase()] = windows;
+        }
+    }
+    return hours;
+}
+const cachedDishHours = unstable_cache(fetchDishHours, ["dish-hours-v1", apiKey], { revalidate: 120 });
+export const getDishHours = (dishId: number) => cachedDishHours(dishId);
 
 /** Not cached: today's slots shrink as time passes. */
 export const getSlots = fetchSlots;

@@ -159,3 +159,4 @@
 .ordering .pay-choice small{display:block;font-size:13px;color:#5A4C52;margin-top:2px}
 .ordering .pay-choice .dot{flex:none;width:18px;height:18px;margin-top:2px;border-radius:50%;border:2px solid #8A7D83}
 .ordering .pay-choice button[aria-checked=true] .dot{border:5px solid #E0004D}
+.ordering .not-now{display:inline-block;padding:9px 12px;border-radius:12px;background:#F3EEF0;color:#6B5C63;font-size:13px;font-weight:600;white-space:nowrap}

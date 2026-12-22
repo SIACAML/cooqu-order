@@ -40,3 +40,12 @@ export function whenText(value:string):string{
  const now=Date.now();if(day(t)===day(now))return time;if(day(t)===day(now+86400000))return `Tomorrow, ${time}`;
  return `${new Date(t).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short"})}, ${time}`;
 }
+
+/** Is the dish served now (IST), the way the kitchen checks it: the next minute must fit in one window. */
+export function servedNow(hours:Record<string,[string,string][]>,at=new Date()){
+ const parts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Kolkata",weekday:"long",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(at);
+ const get=(t:string)=>parts.find(p=>p.type===t)?.value??"";
+ const day=get("weekday").toLowerCase(),now=Number(get("hour"))*60+Number(get("minute"));
+ const minutes=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(3,5));
+ return (hours[day]??[]).some(([start,end])=>minutes(start)<=now&&now+1<=minutes(end));
+}

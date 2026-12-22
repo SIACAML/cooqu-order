@@ -3,16 +3,23 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search, LocateFixed, ArrowRight, ArrowLeft, ChevronDown } from "lucide-react";
-import type { CookCard, CookDetail, Dish } from "@/server/cooqu/types";
-import { event, money, pointQuery, request, type CartLine } from "./model";
+import type { CookCard, CookDetail, Dish, DishHours } from "@/server/cooqu/types";
+import { event, money, pointQuery, request, servedNow, type CartLine } from "./model";
 import { useCart } from "./store";
 import { useOrdering } from "./context";
 import { MorphLink } from "./motion";
 import { Shell, Plate, Quantity, Sheet, CartSummary, LoadingCards } from "./ui";
 type Cook=CartLine["cook"];
+/** Can this dish be ordered now? Open kitchen: served at this minute; closed kitchen (order for later): served on some day. Unknown until loaded. */
+function useOrderable(dish:Dish,cook:Cook){
+ const {data}=useQuery({queryKey:["dish-hours",dish.id],queryFn:()=>request<{hours:DishHours}>(`/api/dishes/${dish.id}/hours`).then(d=>d.hours),staleTime:60000,refetchInterval:60000});
+ if(!data)return true;
+ const timed=dish.modes.filter(m=>Object.keys(data[m]).length>0);
+ return cook.isOpen===false?timed.length>0:timed.some(m=>servedNow(data[m]));
+}
 export function DishRow({dish,cook,by=false}:{dish:Dish;cook:Cook;by?:boolean}){
- const [open,setOpen]=useState(false),{add}=useOrdering();
- return <><article className="dish"><button className="dish-info" onClick={()=>setOpen(true)}><h3>{dish.isVeg===true&&<span className="veg" aria-label="Vegetarian"/>}{dish.name}</h3><p className="muted">{by?cook.name:dish.description}</p><strong>{money(dish.price)}</strong>{dish.modes.length===1&&<span className="mode-label">{dish.modes[0]==="pickup"?"Pickup only":"Delivery only"}</span>}</button><div className={dish.photo?"dish-pic":""}>{dish.photo&&<button className="photo-button" aria-label={`View ${dish.name}`} onClick={()=>setOpen(true)}><Plate src={dish.photo.replace("/MEDIUM_","/THUMB_")}/></button>}<Quantity dish={dish} onAdd={()=>add(dish,cook)}/></div></article>{open&&<Sheet title={dish.name} onClose={()=>setOpen(false)}>{dish.photo&&<div className="dish-tray"><Plate src={dish.photo}/></div>}<p>{dish.description}</p><p className="muted">{cook.name}. {!cook.isOpen&&"Closed now. Choose an available scheduled slot at checkout."}</p><div className="sum"><strong>{money(dish.price)}</strong><Quantity dish={dish} onAdd={()=>add(dish,cook)}/></div><Link className="btn secondary" href={`/cooks/${cook.id}`} onClick={()=>setOpen(false)}>See the full menu</Link></Sheet>}</>;
+ const [open,setOpen]=useState(false),{add}=useOrdering(),orderable=useOrderable(dish,cook);
+ return <><article className="dish"><button className="dish-info" onClick={()=>setOpen(true)}><h3>{dish.isVeg===true&&<span className="veg" aria-label="Vegetarian"/>}{dish.name}</h3><p className="muted">{by?cook.name:dish.description}</p><strong>{money(dish.price)}</strong>{dish.modes.length===1&&<span className="mode-label">{dish.modes[0]==="pickup"?"Pickup only":"Delivery only"}</span>}</button><div className={dish.photo?"dish-pic":""}>{dish.photo&&<button className="photo-button" aria-label={`View ${dish.name}`} onClick={()=>setOpen(true)}><Plate src={dish.photo.replace("/MEDIUM_","/THUMB_")}/></button>}{orderable?<Quantity dish={dish} onAdd={()=>add(dish,cook)}/>:<span className="not-now">Not available now</span>}</div></article>{open&&<Sheet title={dish.name} onClose={()=>setOpen(false)}>{dish.photo&&<div className="dish-tray"><Plate src={dish.photo}/></div>}<p>{dish.description}</p><p className="muted">{cook.name}. {!cook.isOpen&&"Closed now. Choose an available scheduled slot at checkout."}</p><div className="sum"><strong>{money(dish.price)}</strong>{orderable?<Quantity dish={dish} onAdd={()=>add(dish,cook)}/>:<span className="not-now">Not available now</span>}</div><Link className="btn secondary" href={`/cooks/${cook.id}`} onClick={()=>setOpen(false)}>See the full menu</Link></Sheet>}</>;
 }
 export function Browse() {
  const area=useCart(s=>s.area),{openArea}=useOrdering(),[search,setSearch]=useState("");

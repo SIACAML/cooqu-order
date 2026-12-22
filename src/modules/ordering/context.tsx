@@ -1,8 +1,8 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { CookDetail, Dish } from "@/server/cooqu/types";
+import type { CookDetail, Dish, DishHours } from "@/server/cooqu/types";
 import { useCart } from "./store";
-import { event, pointQuery, request, type Area, type CartLine } from "./model";
+import { event, pointQuery, request, servedNow, type Area, type CartLine } from "./model";
 import { Sheet } from "./ui";
 import { AreaPicker, FarCart } from "./location";
 type Cook=CartLine["cook"];
@@ -28,6 +28,8 @@ export function OrderingProvider({children}:{children:ReactNode}) {
   if(!area?.exact){setPending({dish,cook});setAreaOpen(true);return;}
   if(!checkFirst&&!insert({dish,cook}))return;
   let current:CookDetail;
+  // Serving times are a second opinion: if they cannot load, the kitchen's bill still checks the dish.
+  const hoursCall=request<{hours:DishHours}>(`/api/dishes/${dish.id}/hours`).then(d=>d.hours).catch(()=>null);
   try{current=(await request<{cook:CookDetail}>(`/api/cooks/${cook.id}?${pointQuery(area)}`)).cook;}
   catch{if(checkFirst)setNotice("We couldn't check this kitchen. Please try again.");return;}
   const {lines,setLines}=useCart.getState();
@@ -35,11 +37,19 @@ export function OrderingProvider({children}:{children:ReactNode}) {
    setLines(lines.filter(l=>l.cook.id!==cook.id));
    setNotice("This kitchen cannot reach your area. Choose a cook nearby or change your area.");return;
   }
-  const latest=current.menu.flatMap(s=>s.dishes).find(d=>d.id===dish.id);
-  if(!latest){setLines(lines.filter(l=>l.dish.id!==dish.id));setNotice(`${dish.name} is no longer on the menu. Please choose another dish.`);return;}
+  const listed=current.menu.flatMap(s=>s.dishes).find(d=>d.id===dish.id);
+  if(!listed){setLines(lines.filter(l=>l.dish.id!==dish.id));setNotice(`${dish.name} is no longer on the menu. Please choose another dish.`);return;}
+  // Only the ways the kitchen serves it: any day when ordering for later, right now when the kitchen is open.
+  const hours=await hoursCall;let latest=listed;
+  if(hours){
+   const timed=listed.modes.filter(m=>Object.keys(hours[m]).length>0),modes=current.isOpen?timed.filter(m=>servedNow(hours[m])):timed;
+   if(!modes.length){const now=useCart.getState().lines;setLines(now.filter(l=>l.dish.id!==dish.id));setNotice(timed.length?`${dish.name} is not served at this hour. Please choose another dish or try again later.`:`${dish.name} cannot be ordered right now. Please choose another dish.`);return;}
+   latest={...listed,modes};
+   const state=useCart.getState();if(state.lines.every(l=>l.dish.id===dish.id)&&!modes.includes(state.mode))state.setMode(modes[0]);
+  }
   const fresh:Cook={...cook,isOpen:current.isOpen,selfDelivery:current.selfDelivery??cook.selfDelivery};
   if(checkFirst)insert({dish:latest,cook:fresh});
-  else setLines(lines.map(l=>l.cook.id!==cook.id?l:{...l,cook:fresh,dish:l.dish.id===latest.id?latest:l.dish}));
+  else setLines(useCart.getState().lines.map(l=>l.cook.id!==cook.id?l:{...l,cook:fresh,dish:l.dish.id===latest.id?latest:l.dish}));
  }
  async function choose(area:Area,emptyCart=false){
   const {lines,setArea,setLines}=useCart.getState();

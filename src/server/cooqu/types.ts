@@ -1,5 +1,8 @@
 export type DeliveryMode = "delivery" | "pickup";
 
+/** Weekly serving windows: mode → weekday ("tuesday") → ["HH:MM","HH:MM"] pairs in IST. */
+export type DishHours = Record<"delivery" | "pickup", Record<string, [string, string][]>>;
+
 export interface Dish {
     id: number;
     name: string;
