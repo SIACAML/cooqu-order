@@ -114,3 +114,17 @@
 .ordering .day-strip button:focus-visible,.ordering .time-chips button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .ordering .picked{display:flex;align-items:center;gap:8px;margin-top:14px;padding:12px 14px;border-radius:14px;background:#DDF3E4;color:#15713F}
 .ordering .picked strong{color:#0F4F2C}
+
+/* Orders pages */
+.ordering .pager{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:720px;margin:24px 0 8px}
+.ordering .pager .btn{width:auto;min-width:110px}
+.ordering .pager .btn:disabled{opacity:.4}
+.ordering .pager span{color:#6B5E64;font-size:14px}
+.ordering .logout{display:block;margin-top:28px}
+
+/* Small fixes from the page sweep */
+.ordering .text-button+h1,.ordering .text-button+.eyebrow{margin-top:14px}
+.ordering .reason{margin-top:12px;font-size:15px}.ordering .reason span{display:block;font-size:12px;font-weight:600;color:#6B5E64;text-transform:uppercase;letter-spacing:.04em}
+.ordering .addr-label{color:#1D1418;font-size:14px}
+.ordering:has(.cart-bar) footer{padding-bottom:96px}
+.ordering .not-found{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding-top:64px;padding-bottom:64px}

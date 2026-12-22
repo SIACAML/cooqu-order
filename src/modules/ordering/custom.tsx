@@ -86,7 +86,7 @@ export function CustomQuotes({id}:{id:number}){
  async function paid(payment:Payment){const result=await openPayment(id,payment,`/api/custom/${id}/confirm`);if(result==="paid"){event("custom_paid");router.push(`/orders/${id}?placed=1`);}else{setNote("Payment not finished. If money left your account, it is being checked; otherwise pick Accept again.");void load();}}
  if(!view)return <Shell><div className="wrap section co">{error?<p className="error" role="alert">{error}</p>:<div className="skeleton co-skel" role="status" aria-label="Loading your request"/>}</div></Shell>;
  return <Shell><div className="wrap section co">
-  <Link href="/custom-order" className="text-button">New request</Link>
+  <Link href="/orders" className="text-button">Your orders</Link>
   <h1>{view.items[0]||"Your request"}</h1><p className="muted">Request #{view.id}{view.items.length>1?` · ${view.items.slice(1).join(", ")}`:""}</p>
   {note&&<p className="notice" role="status">{note}</p>}
   {!view.waiting&&!view.closed&&<div className="co-wait"><h2>A cook has your order</h2><p className="muted">Follow it like any other order.</p><Link className="btn" href={`/orders/${view.id}`}>Track your order</Link></div>}
