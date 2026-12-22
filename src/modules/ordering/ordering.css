@@ -79,3 +79,4 @@
 .ordering .accept-left{font-size:17px}.ordering .accept-left strong{font-size:22px;font-variant-numeric:tabular-nums;margin-right:4px}
 .ordering .accept-bar{height:8px;border-radius:8px;background:rgba(29,20,24,.08);overflow:hidden;margin:10px 0 8px}
 .ordering .accept-bar span{display:block;height:100%;background:var(--mag);transform-origin:left;transition:transform 1s linear;border-radius:8px}
+.ordering .refund-note{margin-top:12px;color:#5E5258}
