@@ -238,8 +238,10 @@ async function fetchSlots(dishId: number, mode: DeliveryMode, day: string, isTod
 /** About 100 m, so people in the same street share one cached list. */
 const roundCoordinate = (value: number) => Math.round(value * 1000) / 1000;
 
-const cachedCooksNear = unstable_cache(fetchCooksNear, ["cooks-near-v1"], { revalidate: 120 });
-const cachedCook = unstable_cache(fetchCook, ["cook-v1"], { revalidate: 120 });
+/** The API address is part of the cache key, so staging and production data never mix. */
+const apiKey = process.env.COOQU_API_URL ?? "https://app.cooqu.com.au/v1";
+const cachedCooksNear = unstable_cache(fetchCooksNear, ["cooks-near-v1", apiKey], { revalidate: 120 });
+const cachedCook = unstable_cache(fetchCook, ["cook-v1", apiKey], { revalidate: 120 });
 
 export const getCooksNear = (lat: number, lng: number) => cachedCooksNear(roundCoordinate(lat), roundCoordinate(lng));
 
