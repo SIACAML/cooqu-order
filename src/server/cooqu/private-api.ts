@@ -18,7 +18,10 @@ const reasons:[RegExp,string][]=[
  [/kitchen is currently closed/i,"The kitchen is closed right now. Choose \"Schedule a meal\" to order for later."],
  [/not available to take any new orders/i,"This kitchen is not taking new orders right now. Please try another kitchen."],
  [/distance is more than 10 ?km|same area to order/i,"This kitchen cannot deliver to your address. Please choose a kitchen nearer to you."],
- [/currently unavailable|not available at this time|is not available on|dish meal is not available|item are not found/i,"A dish in your cart is not available right now. Please remove it or try another dish."],
+ // The dish exists but is not served at this hour (its own times, per delivery or pickup): a later slot works.
+ [/not available at this time/i,"A dish in your cart is not served at this hour. Choose \"Schedule a meal\" to order it for a later time."],
+ [/is not available on/i,"A dish in your cart is not offered for this option. Try switching between delivery and pickup."],
+ [/currently unavailable|dish meal is not available|item are not found/i,"A dish in your cart is no longer on the menu. Please remove it and try another dish."],
  [/location was not found/i,"We could not save your address. Please choose your location again."],
  [/no cart found|cart is empty|cart parameter is empty/i,"Your cart has changed. Please refresh the page and try again."],
 ];

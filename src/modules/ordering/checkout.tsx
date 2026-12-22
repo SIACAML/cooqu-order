@@ -21,7 +21,7 @@ export function Checkout(){
  const [unpaid,setUnpaid]=useState<{id:number;payment:NonNullable<Attempt["payment"]>;input:string}|null>(null);
  const [flat,setFlat]=useState(""),[landmark,setLandmark]=useState(""),[note,setNote]=useState(""),[payment,setPayment]=useState<"online"|"pay_at_delivery">("online");
  const [requote,setRequote]=useState(false),[later,setLater]=useState(false),[date,setDate]=useState(""),[slots,setSlots]=useState<DaySlots|null>(null),[slot,setSlot]=useState(""),[slotError,setSlotError]=useState("");
- const [login,setLogin]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[quote,setQuote]=useState<{bill:Bill;fingerprint:string;input:string}|null>(null),[uncertain,setUncertain]=useState(false);const lock=useRef(false);
+ const [login,setLogin]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[quote,setQuote]=useState<{bill:Bill;fingerprint:string;input:string;at:number}|null>(null),[uncertain,setUncertain]=useState(false);const lock=useRef(false);
  const cook=cart.lines[0]?.cook,schedule=later||cook?.isOpen===false;
  // Pay at delivery only when the kitchen's own bill says so (LoadShare delivers and offers it), never guessed from the kitchen profile.
  const [laterKey,setLaterKey]=useState<string|null>(null);
@@ -45,9 +45,19 @@ export function Checkout(){
   lock.current=true;setBusy(true);setError("");
   try{
    if(!signedIn){const auth=await request<{user:unknown}>("/api/auth/session");if(!auth.user){setLogin(true);return;}}
-   if(!validQuote){const q=await request<{bill:Bill;fingerprint:string}>("/api/checkout/quote",input);setQuote({...q,input:inputKey});setLaterKey(q.bill.canPayLater?baseKey:null);event("checkout");return;}
+   const fetchBill=async()=>{const q=await request<{bill:Bill;fingerprint:string}>("/api/checkout/quote",input);setQuote({...q,input:inputKey,at:Date.now()});setLaterKey(q.bill.canPayLater?baseKey:null);return q;};
+   if(!validQuote){await fetchBill();event("checkout");return;}
+   // The kitchen's bill holds for 2 minutes on the server. An older one is fetched again here: same total places the order in this tap, a new total is shown first.
+   const current=async()=>{if(Date.now()-validQuote.at<90000)return validQuote.fingerprint;const q=await fetchBill();if(q.bill.total!==validQuote.bill.total){setError(`The total is now ${money(q.bill.total)}. Check the bill, then tap the button again.`);return null;}return q.fingerprint;};
+   const placeWith=async(fingerprint:string)=>request<Attempt>("/api/checkout/place",{fingerprint});
    const again=unpaid&&unpaid.input===orderKey?unpaid:null;
-   const result:Attempt=again?{state:"created",id:again.id,payment:again.payment}:await request<Attempt>("/api/checkout/place",{fingerprint:validQuote.fingerprint});
+   let result:Attempt;
+   if(again)result={state:"created",id:again.id,payment:again.payment};
+   else{const fingerprint=await current();if(!fingerprint)return;
+    try{result=await placeWith(fingerprint);}
+    catch(e){if(!(e instanceof Error&&/bill has changed or expired/i.test(e.message)))throw e;
+     const q=await fetchBill();if(q.bill.total!==validQuote.bill.total){setError(`The total is now ${money(q.bill.total)}. Check the bill, then tap the button again.`);return;}
+     result=await placeWith(q.fingerprint);}}
    if(result.id)cart.setPendingOrder(result.id);
    if(result.state==="uncertain"||result.state==="placing"){setUncertain(true);if(result.id)router.push(`/orders/${result.id}?placed=1`);return;}
    if(result.id&&result.payment){event("payment");const track=`/orders/${result.id}`;router.prefetch(track);
