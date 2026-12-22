@@ -7,11 +7,21 @@ export const terminal=["done","cancel","reject","timeout","payment_fail","refund
 const yes=(v:unknown)=>v===true||v===1||v==="1";
 const safeText=(v:unknown)=>text(v).replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,"").replace(/(?:\+?91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/g,"").trim();
 export async function ownedOrder(id:number,s:Session){const raw=await privateApi("order/order-data",{order_id:id},s.token,"GET");if(number(raw.user_id)!==s.id)throw new PublicError("Order not found.",404);return raw;}
+/** Same rules as the app: normal orders while "pending"; custom orders until the cook starts (app CustomOrderDetails);
+ * with a delivery partner, not once the partner says no (rider picked it up). */
+const customClosed=["timeout","done","accept","ready","status_refund_success","cancel","payment_fail","reject"];
+function canCancel(raw:Raw){
+ const status=text(raw.order_status),partner=text(raw.delivery_partner).toLowerCase();
+ const details=partner==="loadshare"?object(raw.loadshare_details):object(raw[`${partner}_details`]);
+ const partnerAllows=!partner||partner==="self"||(raw.is_cancel!==false&&details.can_cancel!==false);
+ if(text(raw.type)==="custom_order")return raw.is_past!==true&&!customClosed.includes(status)&&partnerAllows;
+ return status==="pending"&&partnerAllows;
+}
 export function safeOrder(raw:Raw){
  const load=object(raw.loadshare_details),status=text(raw.order_status),closed=terminal.includes(status),paid=raw.payment_status==="paid";
  let trackUrl:string|null=null;try{const u=new URL(text(load.track_url));if(u.protocol==="https:")trackUrl=u.href;}catch{}
  const details=array(raw.order_details),cook=object(raw.gourmet_data);
- return {id:number(raw.id),cookId:number(raw.gourmet_id),cookName:safeText(cook.gourmet_title)||safeText(raw.gourmet_title)||"Your home kitchen",type:text(raw.type),status,terminal:closed,mode:text(raw.delivery_type),scheduled:raw.time_type==="schedule",createdAt:text(raw.created_at),acceptBy:text(raw.accept_time),reason:safeText(raw.reason),total:number(raw.order_total),tax:number(raw.tax),delivery:number(raw.order_delivery_price),address:typeof raw.order_address==="string"?raw.order_address:text(object(raw.order_address).full_address),paymentMethod:text(raw.payment_method),paid,partner:text(raw.delivery_partner),canCancel:status==="pending"&&(raw.delivery_partner!=="loadshare"||yes(load.can_cancel)),
+ return {id:number(raw.id),cookId:number(raw.gourmet_id),cookName:safeText(cook.gourmet_title)||safeText(raw.gourmet_title)||"Your home kitchen",type:text(raw.type),status,terminal:closed,mode:text(raw.delivery_type),scheduled:raw.time_type==="schedule",createdAt:text(raw.created_at),acceptBy:text(raw.accept_time),reason:safeText(raw.reason),total:number(raw.order_total),tax:number(raw.tax),delivery:number(raw.order_delivery_price),address:typeof raw.order_address==="string"?raw.order_address:text(object(raw.order_address).full_address),paymentMethod:text(raw.payment_method),paid,partner:text(raw.delivery_partner),canCancel:canCancel(raw),
  lines:details.map(d=>({id:number(d.dish_id),name:safeText(d.dish_name)||safeText(d.item_name)||safeText(d.name),quantity:number(d.dish_qty)||number(d.item_qty),price:number(d.dish_price_total)||number(d.total_price)})),
  deliveryStatus:safeText(load.delivery_status_label),riderName:raw.delivery_partner==="loadshare"?safeText(load.de_name):"",riderPhone:raw.delivery_partner==="loadshare"&&!closed?text(load.de_phone).replace(/[^+\d]/g,""):"",trackUrl:!closed?trackUrl:null,
  showPayment:!closed&&raw.delivery_partner==="loadshare"&&yes(load.show_payment),payAmount:number(load.pay_amount),deliveryCode:!closed&&paid&&yes(load.show_otp)?text(load.otp):null,

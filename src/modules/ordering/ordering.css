@@ -56,3 +56,4 @@
 .ordering .co-dabba{display:block;margin-bottom:12px}
 @media(max-width:899px){.ordering .tray-dabba{width:48px;height:61px;right:16px;top:16px}}
 @media(prefers-reduced-motion:reduce){.ordering .done-tick *{stroke-dashoffset:0!important}.ordering .dabba g{opacity:1!important;transform:none!important}}
+.ordering .co-cancel{margin-top:22px}

@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCart } from "./store";
 import { useOrdering } from "./context";
-import { Shell,Plate } from "./ui";
+import { Shell,Plate,Sheet } from "./ui";
 import { SignIn } from "./auth";
 import { money,request,event } from "./model";
 import { openPayment } from "./payment";
@@ -65,16 +65,17 @@ export function CustomRequest(){
  </div></Shell>;
 }
 
-type View={id:number;status:string;waiting:boolean;closed:boolean;items:string[];offers:Offer[]};
+type View={id:number;status:string;waiting:boolean;closed:boolean;items:string[];offers:Offer[];canCancel:boolean};
 const until=(t:string)=>{const d=new Date(t.replace(" ","T")+"+05:30");return Number.isNaN(d.getTime())?"":d.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});};
 
 /** The request and the prices cooks sent. Checks for new prices every 20 seconds. */
 export function CustomQuotes({id}:{id:number}){
- const router=useRouter(),[note,setNote]=useState("");
+ const router=useRouter(),[note,setNote]=useState(""),[cancelling,setCancelling]=useState(false),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[cancelError,setCancelError]=useState("");
  // Background tabs do not poll (react-query default).
  const query=useQuery({queryKey:["custom",id],queryFn:()=>request<{request:View}>(`/api/custom/${id}`),refetchInterval:q=>q.state.data?.request.waiting===false?false:20000,retry:1});
  const view=query.data?.request??null,error=query.error instanceof Error?query.error.message:"";
  const load=async()=>{await query.refetch();};
+ async function cancel(){if(busy)return;setBusy(true);setCancelError("");try{await request(`/api/orders/${id}/cancel`,{reason});setCancelling(false);event("custom_cancelled");await load();}catch(e){setCancelError(e instanceof Error?e.message:"Please try again.");}finally{setBusy(false);}}
  async function paid(payment:Payment){const result=await openPayment(id,payment,`/api/custom/${id}/confirm`);if(result==="paid"){event("custom_paid");router.push(`/orders/${id}?placed=1`);}else{setNote("Payment not finished. If money left your account, it is being checked; otherwise pick Accept again.");void load();}}
  if(!view)return <Shell><div className="wrap section co">{error?<p className="error" role="alert">{error}</p>:<div className="skeleton co-skel" role="status" aria-label="Loading your request"/>}</div></Shell>;
  return <Shell><div className="wrap section co">
@@ -85,6 +86,8 @@ export function CustomQuotes({id}:{id:number}){
   {view.closed&&<div className="co-wait"><h2>This request has closed</h2><p className="muted">No price was accepted in time.</p><Link className="btn" href="/custom-order">Make a new request</Link></div>}
   {view.waiting&&view.offers.length===0&&<div className="co-wait"><Dabba className="co-dabba"/><h2>Waiting for prices</h2><p className="muted">Cooks near you are looking at your request. Prices appear here as they come in; this page checks by itself.</p></div>}
   {view.waiting&&view.offers.length>0&&<><h2 className="co-count">{view.offers.length} {view.offers.length===1?"price":"prices"} so far</h2><div className="co-offers">{view.offers.map(o=><Quote key={o.id} id={id} offer={o} onPay={paid} onDone={()=>router.push(`/orders/${id}?placed=1`)} onChanged={load}/>)}</div></>}
+  {view.waiting&&view.canCancel&&<button className="text-button co-cancel" onClick={()=>setCancelling(true)}>Cancel this request</button>}
+  {cancelling&&<Sheet title="Cancel this request?" onClose={()=>setCancelling(false)}><p className="muted">Cooks stop sending prices. Nothing has been charged.</p><label className="field">Reason<input autoFocus value={reason} maxLength={300} onChange={e=>setReason(e.target.value)} placeholder="Plans changed"/></label>{cancelError&&<p className="error" role="alert">{cancelError}</p>}<button className="btn" disabled={busy||reason.trim().length<3} onClick={()=>void cancel()}>{busy?"Cancelling…":"Cancel request"}</button></Sheet>}
  </div></Shell>;
 }
 

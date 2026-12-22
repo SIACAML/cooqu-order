@@ -5,7 +5,7 @@ import { PublicError,type Session } from "./security";
 import { claim,read,save,command,rate } from "./durable";
 import { pointSchema } from "./http";
 import { photoOf,cleanText } from "./catalog";
-import { ownedOrder } from "./orders";
+import { ownedOrder,safeOrder } from "./orders";
 import type { Payment } from "./checkout";
 
 /** Custom order ("tell cooks what you want, they send a price"), as the app does it. */
@@ -77,7 +77,7 @@ export async function requestView(id:number,s:Session){
  const list=waiting?await privateApi("order/get-make-offer-list",{order_id:id,page:1},s.token,"GET"):{};
  const offers=array(list.rows).map(safeOffer).filter(o=>o.id>0&&o.price>0);
  const items=array(raw.order_details).map(d=>cleanText(d.item_name)||cleanText(d.dish_name)).filter(Boolean);
- return {id,status,waiting,closed:["cancel","reject","timeout","payment_fail"].includes(status),items,offers};
+ return {id,status,waiting,closed:["cancel","reject","timeout","payment_fail"].includes(status),items,offers,canCancel:safeOrder(raw).canCancel};
 }
 
 export const acceptSchema=z.object({offerId:z.number().int().positive(),mode:z.enum(["delivery","pickup"]),payment:z.enum(["online","pay_at_delivery"])});
