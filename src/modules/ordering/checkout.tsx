@@ -22,10 +22,14 @@ export function Checkout(){
  const [flat,setFlat]=useState(""),[landmark,setLandmark]=useState(""),[note,setNote]=useState(""),[payment,setPayment]=useState<"online"|"pay_at_delivery">("online");
  const [later,setLater]=useState(false),[date,setDate]=useState(""),[slots,setSlots]=useState<DaySlots|null>(null),[slot,setSlot]=useState(""),[slotError,setSlotError]=useState("");
  const [login,setLogin]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[quote,setQuote]=useState<{bill:Bill;fingerprint:string;input:string}|null>(null),[uncertain,setUncertain]=useState(false);const lock=useRef(false);
- const cook=cart.lines[0]?.cook,schedule=later||cook?.isOpen===false,canLater=!!cook&&!cook.selfDelivery&&cart.mode==="delivery";
+ const cook=cart.lines[0]?.cook,schedule=later||cook?.isOpen===false;
+ // Pay at delivery only when the kitchen's own bill says so (LoadShare delivers and offers it), never guessed from the kitchen profile.
+ const [laterKey,setLaterKey]=useState<string|null>(null);
  const firstId=cart.lines[0]?.dish.id;
  useEffect(()=>{if(!schedule||!date||!firstId)return;let ignore=false;request<{day:DaySlots|null}>(`/api/dishes/${firstId}/slots?date=${date}&mode=${cart.mode}`).then(d=>{if(!ignore){setSlots(d.day);setSlot("");setSlotError(d.day?"":"No slots available on this day. Choose another date.");}}).catch(()=>{if(!ignore){setSlots(null);setSlotError("We could not check the slots. Please choose the date again.");}});return()=>{ignore=true;};},[schedule,date,firstId,cart.mode]);
- const selected=slots?.slots.find(s=>s.start===slot),input:CheckoutInput|null=cart.area&&cook?{cookId:cook.id,lines:cart.lines.map(l=>({id:l.dish.id,quantity:l.quantity})),area:cart.area,flat,landmark,mode:cart.mode,payment:canLater?payment:"online",note,schedule:schedule&&selected?{date,start:selected.start,end:selected.end}:null}:null;
+ const selected=slots?.slots.find(s=>s.start===slot),base=cart.area&&cook?{cookId:cook.id,lines:cart.lines.map(l=>({id:l.dish.id,quantity:l.quantity})),area:cart.area,flat,landmark,mode:cart.mode,note,schedule:schedule&&selected?{date,start:selected.start,end:selected.end}:null}:null;
+ const baseKey=JSON.stringify(base),canLater=cart.mode==="delivery"&&laterKey===baseKey;
+ const input:CheckoutInput|null=base?{...base,payment:canLater?payment:"online"}:null;
  const inputKey=JSON.stringify(input),validQuote=quote?.input===inputKey?quote:null;
  async function pay(signedIn=false){
   if(lock.current)return;
@@ -35,7 +39,7 @@ export function Checkout(){
   lock.current=true;setBusy(true);setError("");
   try{
    if(!signedIn){const auth=await request<{user:unknown}>("/api/auth/session");if(!auth.user){setLogin(true);return;}}
-   if(!validQuote){const q=await request<{bill:Bill;fingerprint:string}>("/api/checkout/quote",input);setQuote({...q,input:inputKey});event("checkout");return;}
+   if(!validQuote){const q=await request<{bill:Bill;fingerprint:string}>("/api/checkout/quote",input);setQuote({...q,input:inputKey});setLaterKey(q.bill.canPayLater?baseKey:null);event("checkout");return;}
    const again=unpaid&&unpaid.input===inputKey?unpaid:null;
    const result:Attempt=again?{state:"created",id:again.id,payment:again.payment}:await request<Attempt>("/api/checkout/place",{fingerprint:validQuote.fingerprint});
    if(result.id)cart.setPendingOrder(result.id);
