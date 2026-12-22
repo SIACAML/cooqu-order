@@ -15,7 +15,7 @@ export function SignIn({onDone,onClose}:{onDone:()=>void;onClose:()=>void}){
  const ready=step==="phone"?phone.length===10:step==="code"?otp.length===6:name.trim().length>=2;
  const note=step==="phone"?"Used CooQu before? Your orders come back with the same number.":step==="code"?`Sent to +91 ${phone.slice(0,5)} ${phone.slice(5)}. The code works for ${life} minute${life>1?"s":""}.`:"So the cook knows who they're cooking for.";
  return <Sheet title={titles[step]} onClose={onClose}><p className="muted">{note}</p><form onSubmit={e=>{e.preventDefault();if(ready)void(step==="phone"?send():step==="code"?verify():finish());}}>
-  {step==="phone"&&<label className="field">Mobile number<input autoFocus type="tel" inputMode="numeric" autoComplete="tel-national" value={phone} maxLength={10} placeholder="98450 12345" onChange={e=>setPhone(e.target.value.replace(/\D/g,""))}/></label>}
+  {step==="phone"&&<label className="field">Mobile number<span className="phone-field"><span className="cc" aria-hidden="true">+91</span><input autoFocus type="tel" inputMode="numeric" autoComplete="tel-national" value={phone} maxLength={10} placeholder="98450 12345" onChange={e=>setPhone(e.target.value.replace(/\D/g,""))}/></span></label>}
   {step==="code"&&<label className="field">Code from your SMS<input autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} maxLength={6} onChange={e=>setOtp(e.target.value.replace(/\D/g,""))}/></label>}
   {step==="name"&&<label className="field">Name<input autoFocus autoComplete="given-name" value={name} maxLength={30} placeholder="Priya" onChange={e=>setName(e.target.value)}/></label>}
   {error&&<p className="error" role="alert">{error}</p>}

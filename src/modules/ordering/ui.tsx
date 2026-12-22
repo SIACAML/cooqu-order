@@ -3,7 +3,7 @@
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X, Minus, Plus, ArrowRight, MapPin, ChevronDown } from "lucide-react";
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import type { Dish } from "@/server/cooqu/types";
 import { money } from "./model";
@@ -16,6 +16,10 @@ export function Plate({src,className="",alt=""}:{src:string|null;className?:stri
 /** On phones the sheet follows the finger from its handle; a long or fast pull closes it, as in the mockup. */
 export function Sheet({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}) {
  const sheet=useRef<HTMLDivElement>(null),drag=useRef<{start:number;last:number;at:number;speed:number}|null>(null);
+ // Phones: keep the sheet above the on-screen keyboard (iOS Safari and new Android Chrome draw the keyboard over fixed elements).
+ useEffect(()=>{const vv=window.visualViewport;if(!vv)return;
+  const fit=()=>{const el=sheet.current;if(!el||matchMedia("(min-width: 900px)").matches)return;const kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);el.style.bottom=kb?`${kb}px`:"";el.style.maxHeight=kb?`${Math.round(vv.height*.94)}px`:"";};
+  fit();vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);return()=>{vv.removeEventListener("resize",fit);vv.removeEventListener("scroll",fit);};},[]);
  const down=(e:PointerEvent<HTMLDivElement>)=>{if(matchMedia("(min-width: 900px)").matches||!sheet.current)return;drag.current={start:e.clientY,last:e.clientY,at:e.timeStamp,speed:0};sheet.current.style.transition="none";e.currentTarget.setPointerCapture(e.pointerId);};
  const move=(e:PointerEvent<HTMLDivElement>)=>{const d=drag.current;if(!d||!sheet.current)return;d.speed=(e.clientY-d.last)/Math.max(1,e.timeStamp-d.at);d.last=e.clientY;d.at=e.timeStamp;sheet.current.style.transform=`translateY(${Math.max(0,e.clientY-d.start)}px)`;};
  const up=(e:PointerEvent<HTMLDivElement>)=>{const d=drag.current,el=sheet.current;drag.current=null;if(!d||!el)return;const moved=Math.max(0,e.clientY-d.start);el.style.transition="transform 260ms cubic-bezier(.32,.72,0,1)";if(moved>el.offsetHeight*.3||d.speed>.6){el.style.transform="translateY(102%)";setTimeout(onClose,220);}else el.style.transform="";};
