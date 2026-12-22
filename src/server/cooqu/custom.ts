@@ -73,8 +73,12 @@ export type Offer=ReturnType<typeof safeOffer>;
 export async function requestView(id:number,s:Session){
  const raw=await ownedOrder(id,s);
  if(text(raw.type)!=="custom_order")throw new PublicError("Request not found.",404);
- const status=text(raw.order_status),waiting=status==="payment";
- const list=waiting?await privateApi("order/get-make-offer-list",{order_id:id,page:1},s.token,"GET"):{};
+ // A new request waits for quotes as "payment"; staging (and order-data) can report it as "unpaid".
+ const status=text(raw.order_status),waiting=["payment","unpaid"].includes(status);
+ // No quote yet comes back as a refusal ("No cook offers yet"), not an empty list.
+ let list:Raw={};
+ if(waiting){const r=await privateCall("order/get-make-offer-list",{order_id:id,page:1},s.token,"GET");
+  if(r.ok)list=r.data;else if(!/no cook offers/i.test(r.message)){console.warn(`[cooqu] order/get-make-offer-list refused: ${r.message.slice(0,200)}`);throw new PublicError("The kitchen could not confirm this request. Please refresh and try again.",409);}}
  const offers=array(list.rows).map(safeOffer).filter(o=>o.id>0&&o.price>0);
  const items=array(raw.order_details).map(d=>cleanText(d.item_name)||cleanText(d.dish_name)).filter(Boolean);
  return {id,status,waiting,closed:["cancel","reject","timeout","payment_fail"].includes(status),items,offers,canCancel:safeOrder(raw).canCancel};

@@ -80,3 +80,19 @@
 .ordering .accept-bar{height:8px;border-radius:8px;background:rgba(29,20,24,.08);overflow:hidden;margin:10px 0 8px}
 .ordering .accept-bar span{display:block;height:100%;background:var(--mag);transform-origin:left;transition:transform 1s linear;border-radius:8px}
 .ordering .refund-note{margin-top:12px;color:#5E5258}
+
+/* Orders list */
+.ordering .order-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:720px;margin-top:8px}
+.ordering .order-card{display:block;min-width:0;border:1px solid rgba(29,20,24,.1);border-radius:18px;padding:16px 18px;background:#fff;transition:border-color 160ms var(--out),transform 160ms var(--out)}
+.ordering .order-card:hover{border-color:rgba(29,20,24,.28)}
+.ordering .order-card:active{transform:scale(.99)}
+.ordering .oc-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ordering .oc-top h2{font-size:19px;line-height:1.25;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ordering .oc-items{margin:4px 0 10px;color:#3B3035;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ordering .oc-meta{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#6B5E64}
+.ordering .oc-meta strong{color:#1D1418;font-size:16px}
+.ordering .pill{flex:none;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.ordering .pill.wait{background:#FFF1C2;color:#7A5300}
+.ordering .pill.good{background:#DDF3E4;color:#15713F}
+.ordering .pill.bad{background:#FDE3E6;color:#A3122B}
+.ordering .pill.quiet{background:#F1EDEF;color:#5E5258}
