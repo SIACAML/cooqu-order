@@ -11,7 +11,7 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{id:string;a
  if(action==="confirm")return privateJson(await confirm(id,z.object({razorpay_order_id:z.string().regex(/^order_[A-Za-z0-9]+$/),razorpay_payment_id:z.string().regex(/^pay_[A-Za-z0-9]+$/),razorpay_signature:z.string().regex(/^[a-f0-9]{64}$/)}).parse(body),s));
  if(action==="pay")return privateJson(await startLaterPayment(id,s));
  if(action==="cancel"){
-  if(!order.canCancel)throw new PublicError("The kitchen has already started. Please contact support.",409);
+  if(!order.canCancel)throw new PublicError(order.terminal?"This order is already closed.":"The kitchen has already started. Please contact support.",409);
   const reason=z.string().trim().min(3).max(300).parse(body.reason);await privateApi("order/order-cancellation",{"OrderCancellation[order_id]":id,"OrderCancellation[reason]":reason},s.token);return privateJson({ok:true});
  }
  if(action==="review"){
