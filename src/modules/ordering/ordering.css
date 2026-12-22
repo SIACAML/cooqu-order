@@ -38,3 +38,21 @@
 .ordering .small{font-size:13px}
 @media (max-width:899px){.ordering .co-side{position:static}}
 @media (prefers-reduced-motion:reduce){.ordering .co-pulse,.ordering .co-offer{animation:none}}
+
+/* Motion from the mockup */
+::view-transition-old(root),::view-transition-new(root){animation-duration:160ms}
+::view-transition-group(cover){animation-duration:320ms;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+.ordering .grab-zone{position:absolute;top:0;left:0;right:56px;height:28px;touch-action:none;cursor:grab;z-index:1}
+@media(min-width:900px){.ordering .grab-zone{display:none}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.ordering .done-tick{display:block;margin-bottom:8px}
+.ordering .done-tick .r{stroke-dasharray:151;stroke-dashoffset:151;animation:draw 300ms forwards var(--out)}
+.ordering .done-tick .k{stroke-dasharray:36;stroke-dashoffset:36;animation:draw 200ms 280ms forwards var(--out)}
+@keyframes drop{0%{transform:translateY(-12px);opacity:0}8%,88%{transform:none;opacity:1}100%{transform:none;opacity:0}}
+.ordering .dabba g{animation:drop 2.4s infinite both var(--out)}
+.ordering .dabba .t2{animation-delay:90ms}.ordering .dabba .t3{animation-delay:180ms}.ordering .dabba .h{animation-delay:320ms}
+.ordering .status-tray{position:relative}
+.ordering .tray-dabba{position:absolute;right:22px;top:22px;width:64px;height:82px}
+.ordering .co-dabba{display:block;margin-bottom:12px}
+@media(max-width:899px){.ordering .tray-dabba{width:48px;height:61px;right:16px;top:16px}}
+@media(prefers-reduced-motion:reduce){.ordering .done-tick *{stroke-dashoffset:0!important}.ordering .dabba g{opacity:1!important;transform:none!important}}

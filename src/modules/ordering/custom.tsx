@@ -9,6 +9,7 @@ import { Shell,Plate } from "./ui";
 import { SignIn } from "./auth";
 import { money,request,event } from "./model";
 import { openPayment } from "./payment";
+import { Dabba } from "./motion";
 import type { Offer } from "@/server/cooqu/custom";
 import type { Payment } from "@/server/cooqu/checkout";
 
@@ -35,7 +36,7 @@ export function CustomRequest(){
    if(!signedIn){const auth=await request<{user:unknown}>("/api/auth/session");if(!auth.user){setLogin(true);return;}}
    key.current??=crypto.randomUUID();
    const r=await request<{id:number}>("/api/custom",{key:key.current,kind,item,details,cuisine,diet,quantity:Number(quantity),unit,people:Math.round(Number(people)),date,time,modes,budget:budget?Math.round(Number(budget)):null,area,flat,landmark});
-   event("custom_request",{kind});router.push(`/custom-order/${r.id}`);
+   event("custom_request",{kind});router.push(`/custom-order/${r.id}?placed=1`);
   }catch(e){setError(e instanceof Error?e.message:"Please try again.");}finally{setBusy(false);}
  }
  return <Shell><div className="wrap section co">
@@ -74,7 +75,7 @@ export function CustomQuotes({id}:{id:number}){
  const query=useQuery({queryKey:["custom",id],queryFn:()=>request<{request:View}>(`/api/custom/${id}`),refetchInterval:q=>q.state.data?.request.waiting===false?false:20000,retry:1});
  const view=query.data?.request??null,error=query.error instanceof Error?query.error.message:"";
  const load=async()=>{await query.refetch();};
- async function paid(payment:Payment){const result=await openPayment(id,payment,`/api/custom/${id}/confirm`);if(result==="paid"){event("custom_paid");router.push(`/orders/${id}`);}else{setNote("Payment not finished. If money left your account, it is being checked; otherwise pick Accept again.");void load();}}
+ async function paid(payment:Payment){const result=await openPayment(id,payment,`/api/custom/${id}/confirm`);if(result==="paid"){event("custom_paid");router.push(`/orders/${id}?placed=1`);}else{setNote("Payment not finished. If money left your account, it is being checked; otherwise pick Accept again.");void load();}}
  if(!view)return <Shell><div className="wrap section co">{error?<p className="error" role="alert">{error}</p>:<div className="skeleton co-skel" role="status" aria-label="Loading your request"/>}</div></Shell>;
  return <Shell><div className="wrap section co">
   <Link href="/custom-order" className="text-button">New request</Link>
@@ -82,8 +83,8 @@ export function CustomQuotes({id}:{id:number}){
   {note&&<p className="notice" role="status">{note}</p>}
   {!view.waiting&&!view.closed&&<div className="co-wait"><h2>A cook has your order</h2><p className="muted">Follow it like any other order.</p><Link className="btn" href={`/orders/${view.id}`}>Track your order</Link></div>}
   {view.closed&&<div className="co-wait"><h2>This request has closed</h2><p className="muted">No price was accepted in time.</p><Link className="btn" href="/custom-order">Make a new request</Link></div>}
-  {view.waiting&&view.offers.length===0&&<div className="co-wait"><span className="co-pulse" aria-hidden/><h2>Waiting for prices</h2><p className="muted">Cooks near you are looking at your request. Prices appear here as they come in; this page checks by itself.</p></div>}
-  {view.waiting&&view.offers.length>0&&<><h2 className="co-count">{view.offers.length} {view.offers.length===1?"price":"prices"} so far</h2><div className="co-offers">{view.offers.map(o=><Quote key={o.id} id={id} offer={o} onPay={paid} onDone={()=>router.push(`/orders/${id}`)} onChanged={load}/>)}</div></>}
+  {view.waiting&&view.offers.length===0&&<div className="co-wait"><Dabba className="co-dabba"/><h2>Waiting for prices</h2><p className="muted">Cooks near you are looking at your request. Prices appear here as they come in; this page checks by itself.</p></div>}
+  {view.waiting&&view.offers.length>0&&<><h2 className="co-count">{view.offers.length} {view.offers.length===1?"price":"prices"} so far</h2><div className="co-offers">{view.offers.map(o=><Quote key={o.id} id={id} offer={o} onPay={paid} onDone={()=>router.push(`/orders/${id}?placed=1`)} onChanged={load}/>)}</div></>}
  </div></Shell>;
 }
 

@@ -31,9 +31,9 @@ export function Checkout(){
    if(!validQuote){const q=await request<{bill:Bill;fingerprint:string}>("/api/checkout/quote",input);setQuote({...q,input:inputKey});event("checkout");return;}
    const result=await request<Attempt>("/api/checkout/place",{fingerprint:validQuote.fingerprint});
    if(result.id)cart.setPendingOrder(result.id);
-   if(result.state==="uncertain"||result.state==="placing"){setUncertain(true);if(result.id)router.push(`/orders/${result.id}`);return;}
-   if(result.id&&result.payment){event("payment");const state=await openPayment(result.id,result.payment);if(state==="paid"){cart.setLines([]);event("paid");}router.push(`/orders/${result.id}`);}
-   else if(result.id&&result.state==="complete"){cart.setLines([]);router.push(`/orders/${result.id}`);}
+   if(result.state==="uncertain"||result.state==="placing"){setUncertain(true);if(result.id)router.push(`/orders/${result.id}?placed=1`);return;}
+   if(result.id&&result.payment){event("payment");const state=await openPayment(result.id,result.payment);if(state==="paid"){cart.setLines([]);event("paid");}router.push(`/orders/${result.id}?placed=1`);}
+   else if(result.id&&result.state==="complete"){cart.setLines([]);router.push(`/orders/${result.id}?placed=1`);}
    else setUncertain(true);
   }catch(e){setError(e instanceof Error?e.message:"We could not finish that. Please try again.");}finally{lock.current=false;setBusy(false);}
  }
