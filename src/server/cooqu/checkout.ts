@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { getCook,getSlots } from "./catalog";
 import { pointSchema } from "./http";
-import { privateApi,array,number,object,text,type Raw } from "./private-api";
+import { privateApi,privateCall,array,number,object,text,type Raw } from "./private-api";
 import { PublicError,type Session,opaque } from "./security";
 import { claim,read,save,command } from "./durable";
 /** As the slot API sends it, e.g. "8:00 AM". The API also accepts this form back. */
@@ -23,7 +23,8 @@ const cartParams=(input:CheckoutInput)=>({type:"dish",is_page:"detail",wallet:0,
 export function billOf(raw:Raw):Bill{
  const calc=object(raw.calculation),items=array(raw.items);
  if(!items.length||!Number.isFinite(Number(String(calc.total_pay).replaceAll(",",""))))throw new PublicError("Your cart needs to be refreshed.",409);
- return {food:number(calc.total_dish),tax:number(calc.tax),delivery:number(calc.delivery_price),discount:number(calc.delivery_discount),rounding:number(calc.rounded_price),total:number(calc.total_pay),canPayLater:calc.delivery_partner==="loadshare"&&array(calc.payment_type).some(type=>type.id==="pay_at_delivery"),cartId:number(items[0].cart_id),partner:text(calc.delivery_partner)};
+ return {food:number(calc.total_dish),tax:number(calc.tax),delivery:number(calc.delivery_price),discount:number(calc.delivery_discount),// rounded_price is the full total with tax, not a difference; the app does not show it.
+ rounding:Math.round((number(calc.total_pay)-(number(calc.total_dish)+number(calc.tax)+number(calc.delivery_price)-number(calc.delivery_discount)))*100)/100,total:number(calc.total_pay),canPayLater:calc.delivery_partner==="loadshare"&&array(calc.payment_type).some(type=>type.id==="pay_at_delivery"),cartId:number(items[0].cart_id),partner:text(calc.delivery_partner)};
 }
 async function validate(input:CheckoutInput){
  if(input.mode==="delivery"&&!input.flat)throw new PublicError("Add your flat or house number.");
@@ -67,7 +68,9 @@ export async function quote(input:CheckoutInput,s:Session){
  if(!await claim(`cart-lock:${s.id}`,true,90))throw new PublicError("Your cart is being updated. Please wait.",409);
  try{
   await releaseFinished(s);
-  await privateApi("dish/remove-full-cart",{},s.token);
+  // An empty cart answers "Cart not found": nothing to clear, so that is fine.
+  const cleared=await privateCall("dish/remove-full-cart",{},s.token,"GET");
+  if(!cleared.ok&&!/cart not found/i.test(cleared.message)){console.warn(`[cooqu] dish/remove-full-cart refused: ${cleared.message.slice(0,200)}`);throw new PublicError("The kitchen could not confirm this request. Please refresh and try again.",409);}
   for(const line of input.lines)await privateApi("dish/add-to-cart",{item_id:line.id,item_qty:line.quantity,delivery_type:input.mode,customer_lat:input.area.lat,customer_lng:input.area.lng,payment_method:input.payment},s.token);
   const raw=await privateApi("dish/cart-list",cartParams(input),s.token,"GET"),bill=billOf(raw);
   if(input.payment==="pay_at_delivery"&&!bill.canPayLater)throw new PublicError("Pay at delivery is not available for this order. Choose pay now.");

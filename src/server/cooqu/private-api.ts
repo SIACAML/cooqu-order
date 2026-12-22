@@ -16,7 +16,8 @@ export async function privateCall(path:string,params:Record<string,string|number
 export async function privateApi(path:string,params:Record<string,string|number>,token?:string,method:"GET"|"POST"="POST"):Promise<Raw>{
  // Even authenticated GETs can change tracking, cart totals or verify-order state upstream.
  const result=await privateCall(path,params,token,method);
- if(!result.ok)throw new PublicError("The kitchen could not confirm this request. Please refresh and try again.",409);
+ // Server log only (endpoint and message, never data or tokens), so a refused step can be traced.
+ if(!result.ok){console.warn(`[cooqu] ${path} refused: ${result.message.slice(0,200)}`);throw new PublicError("The kitchen could not confirm this request. Please refresh and try again.",409);}
  // Never propagate an upstream message or response to the browser.
  return result.data;
 }
