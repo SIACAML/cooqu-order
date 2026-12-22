@@ -1,11 +1,5 @@
-import { HomeView } from "@/modules/home/ui/view/HomeView";
-import { Metadata } from "next";
-
-export const metadata: Metadata = {
-  title: "CooQu | Authentic Homemade Food Experiences",
-  description: "CooQu connects you with talented home cooks for custom meals, catering, and theme-based dining. Discover the joy of home-cooked goodness.",
-};
-
-export default function Home() {
-  return <HomeView />;
-}
+import type { Metadata } from "next";
+import { Browse } from "@/modules/ordering/catalog";
+export const metadata:Metadata={title:"Home-cooked food near you | CooQu",description:"Order from home kitchens across India. Explore real menus, schedule a meal and track your order with CooQu.",alternates:{canonical:"https://order.cooqu.co.in"}};
+/** The customer sets their exact location first; the list and distances follow from it. */
+export default function Home(){return <Browse/>;}

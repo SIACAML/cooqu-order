@@ -1,6 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "@/modules/ordering/ordering.css";
+import { OrderingProvider } from "@/modules/ordering/context";
 import { ProgressBar } from '@lexz451/next-nprogress';
 import { QueryProvider } from "@/providers/QueryProvider";
 import { GoogleAnalytics, GoogleTagManager } from '@next/third-parties/google'
@@ -16,6 +18,9 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
+
+/** Android Chrome: shrink the page for the keyboard so sheets and buttons stay visible. */
+export const viewport: Viewport = { width: "device-width", initialScale: 1, interactiveWidget: "resizes-content" };
 
 export const metadata: Metadata = {
   title: "CooQu | Authentic Homemade Food Experiences",
@@ -38,7 +43,7 @@ export default function RootLayout({
       >
         <Suspense fallback={null}>
           <ProgressBar
-            color="#FF6B00"
+            color="#DF0052"
             height='2px'
             options={{
               showSpinner: false,
@@ -46,7 +51,7 @@ export default function RootLayout({
           />
         </Suspense>
         <QueryProvider>
-          {children}
+          <OrderingProvider>{children}</OrderingProvider>
         </QueryProvider>
         <GoogleAnalytics gaId="G-CZ9P8YQS3W" />
 
