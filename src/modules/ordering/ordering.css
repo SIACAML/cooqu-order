@@ -136,3 +136,14 @@
 .ordering .phone-field input{flex:1;min-width:0;min-height:54px;border:1px solid #8E8287;border-radius:0 14px 14px 0;padding:12px 14px;font-weight:400;background:white;font-size:17px;letter-spacing:.02em}
 .ordering .phone-field input:focus{outline:none}
 .ordering .phone-field:focus-within{outline:2px solid var(--ink);outline-offset:2px;border-radius:14px}
+
+/* Kitchen card: facts row, kitchen photo fallback, quiet menu list */
+.ordering .cook-card>p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ordering .cook-card .cook-facts{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:8px;-webkit-line-clamp:unset;color:#3B3035}
+.ordering .cook-facts .open{color:#15713F;font-weight:600}.ordering .cook-facts .shut{color:#A3122B;font-weight:600}
+.ordering .menu-preview{display:grid;gap:10px;margin:22px 0 0;padding:16px 0 4px;border-top:1px dashed rgba(29,20,24,.2);list-style:none;font-size:15px;font-weight:600;letter-spacing:0;line-height:1.3}
+.ordering .menu-preview li{display:flex;justify-content:space-between;gap:10px}
+.ordering .menu-preview li span:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ordering .menu-preview li span+span{flex:none;font-weight:500;color:#5A4C52}
+.ordering .menu-preview .more{font-weight:500;color:#5A4C52}
+.ordering .cook-card .initial{margin:auto;display:grid;place-items:center;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.6);font-size:56px;font-weight:700;color:#5A4C52}

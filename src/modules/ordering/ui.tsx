@@ -9,9 +9,10 @@ import type { Dish } from "@/server/cooqu/types";
 import { money } from "./model";
 import { useCart } from "./store";
 import { useOrdering } from "./context";
-export function Plate({src,className="",alt=""}:{src:string|null;className?:string;alt?:string}) {
+/** fallback: shown instead when there is no picture or it fails to load (broken links happen in kitchen uploads). */
+export function Plate({src,className="",alt="",fallback=null}:{src:string|null;className?:string;alt?:string;fallback?:ReactNode}) {
  const [failed,setFailed]=useState(false);
- return src&&!failed ? <span className={`plate ${className}`}><img src={src} alt={alt} onError={()=>setFailed(true)} loading={className.includes("hero")?"eager":"lazy"}/></span>:null;
+ return src&&!failed ? <span className={`plate ${className}`}><img src={src} alt={alt} onError={()=>setFailed(true)} loading={className.includes("hero")?"eager":"lazy"}/></span>:<>{fallback}</>;
 }
 /** On phones the sheet follows the finger from its handle; a long or fast pull closes it, as in the mockup. */
 export function Sheet({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}) {
