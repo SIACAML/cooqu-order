@@ -5,8 +5,9 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X, Minus, Plus, ArrowRight, MapPin, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import type { Dish } from "@/server/cooqu/types";
-import { money } from "./model";
+import { money,request } from "./model";
 import { useCart } from "./store";
 import { useOrdering } from "./context";
 /** fallback: shown instead when there is no picture or it fails to load (broken links happen in kitchen uploads). */
@@ -26,9 +27,16 @@ export function Sheet({title,children,onClose}:{title:string;children:ReactNode;
  const up=(e:PointerEvent<HTMLDivElement>)=>{const d=drag.current,el=sheet.current;drag.current=null;if(!d||!el)return;const moved=Math.max(0,e.clientY-d.start);el.style.transition="transform 260ms cubic-bezier(.32,.72,0,1)";if(moved>el.offsetHeight*.3||d.speed>.6){el.style.transform="translateY(102%)";setTimeout(onClose,220);}else el.style.transform="";};
  return <Dialog.Root open onOpenChange={open=>{if(!open)onClose();}}><Dialog.Portal><Dialog.Overlay className="ordering-overlay"/><Dialog.Content ref={sheet} className="ordering ordering-sheet" aria-describedby={undefined}><div className="grab-zone" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}><span className="grab"/></div><Dialog.Close className="icon close" aria-label="Close"><X size={22}/></Dialog.Close><div className="sheet-body"><Dialog.Title asChild><h2>{title}</h2></Dialog.Title>{children}</div></Dialog.Content></Dialog.Portal></Dialog.Root>;
 }
+/** Orders link with the number of cook prices waiting. Signed-out visitors never trigger the count. */
+function OrdersLink(){
+ const auth=useQuery({queryKey:["session"],queryFn:()=>request<{user:{name:string}|null}>("/api/auth/session"),staleTime:60000});
+ const prices=useQuery({queryKey:["quote-count"],queryFn:()=>request<{count:number}>("/api/custom/count"),enabled:!!auth.data?.user,staleTime:30000,refetchInterval:60000,retry:false});
+ const count=auth.data?.user?prices.data?.count??0:0;
+ return <Link href="/orders" aria-label={count?`Orders, ${count} ${count===1?"price":"prices"} from cooks`:undefined}>Orders{count>0&&<span className="nav-count" aria-hidden="true">{count>99?"99+":count}</span>}</Link>;
+}
 export function Shell({children}:{children:ReactNode}) {
  const area=useCart(s=>s.area), {openArea}=useOrdering();
- return <div className="ordering"><header className="top"><div className="wrap"><Link href="/" className="logo" aria-label="CooQu home"><img src="/images/logo.png" alt="CooQu" width="104" height="30"/></Link><button className="where" onClick={()=>openArea()}><MapPin size={17}/><span>{area?.label||"Choose your area"}</span><ChevronDown size={16}/></button><nav aria-label="Main navigation"><Link href="/custom-order">Custom order</Link><Link href="/orders">Orders</Link></nav></div></header><main id="main">{children}</main><footer className="wrap footer"><div><strong>Good food. A little closer to home.</strong><p>Home kitchens across India.</p></div><div><Link href="/help-center">Help</Link><a href="https://wa.me/916353593662">WhatsApp</a><Link href="/privacy-policy">Privacy</Link><Link href="/terms-of-service">Terms</Link><Link href="https://cooqu.co.in">About CooQu</Link></div></footer><CartBar/></div>;
+ return <div className="ordering"><header className="top"><div className="wrap"><Link href="/" className="logo" aria-label="CooQu home"><img src="/images/logo.png" alt="CooQu" width="104" height="30"/></Link><button className="where" onClick={()=>openArea()}><MapPin size={17}/><span>{area?.label||"Choose your area"}</span><ChevronDown size={16}/></button><nav aria-label="Main navigation"><Link href="/custom-order">Custom order</Link><OrdersLink/></nav></div></header><main id="main">{children}</main><footer className="wrap footer"><div><strong>Good food. A little closer to home.</strong><p>Home kitchens across India.</p></div><div><Link href="/help-center">Help</Link><a href="https://wa.me/916353593662">WhatsApp</a><Link href="/privacy-policy">Privacy</Link><Link href="/terms-of-service">Terms</Link><Link href="https://cooqu.co.in">About CooQu</Link></div></footer><CartBar/></div>;
 }
 export function Quantity({dish,onAdd}:{dish:Dish;onAdd:()=>void}) {
  const {lines,setLines}=useCart(), qty=lines.find(l=>l.dish.id===dish.id)?.quantity||0;
