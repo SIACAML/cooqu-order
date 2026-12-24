@@ -5,7 +5,7 @@ import { PublicError,type Session } from "./security";
 import { claim,read,save,command,rate } from "./durable";
 import { pointSchema } from "./http";
 import { photoOf,cleanText } from "./catalog";
-import { ownedOrder,safeOrder } from "./orders";
+import { ownedOrder,safeOrder,cookNote } from "./orders";
 import type { Payment } from "./checkout";
 
 /** Custom order ("tell cooks what you want, they send a price"), as the app does it. */
@@ -66,7 +66,7 @@ function safeOffer(o:Raw){
   payLater:partner==="loadshare"&&array(o.payment_options).some(p=>p.id==="pay_at_delivery"),
   /** Quotes with other delivery partners are paid in the app only. */
   supported:partner==="loadshare"||partner==="self"||partner==="",
-  expiresAt:text(o.quote_exp_time),best:o.is_best_match===true};
+  note:cookNote(o.info_json),expiresAt:text(o.quote_exp_time),best:o.is_best_match===true};
 }
 export type Offer=ReturnType<typeof safeOffer>;
 
@@ -82,6 +82,12 @@ export async function requestView(id:number,s:Session){
  const offers=array(list.rows).map(safeOffer).filter(o=>o.id>0&&o.price>0);
  const items=array(raw.order_details).map(d=>cleanText(d.item_name)||cleanText(d.dish_name)).filter(Boolean);
  return {id,status,waiting,closed:["cancel","reject","timeout","payment_fail"].includes(status),items,offers,canCancel:safeOrder(raw).canCancel};
+}
+
+/** Prices waiting across the customer's open requests, for the badge in the header (newest 10 requests). */
+export async function quoteCount(s:Session){
+ const raw=await privateApi("order/order-history",{page:1,timezone:"Asia/Kolkata",order_filter_type:"custom_order","OrderSearch[order_status]":"payment"},s.token,"GET");
+ return array(raw.rows).filter(o=>number(o.user_id)===s.id).reduce((n,o)=>n+safeOrder(o).quotes,0);
 }
 
 export const acceptSchema=z.object({offerId:z.number().int().positive(),mode:z.enum(["delivery","pickup"]),payment:z.enum(["online","pay_at_delivery"])});

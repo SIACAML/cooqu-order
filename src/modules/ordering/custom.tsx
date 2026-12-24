@@ -2,8 +2,8 @@
 import { DayStrip,TimeGroups,dayLabel,clock,istDay } from "./pickers";
 import { Check } from "lucide-react";
 import Link from "next/link";
-import { useRef,useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect,useRef,useState } from "react";
+import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCart } from "./store";
 import { useOrdering } from "./context";
@@ -80,10 +80,13 @@ export function CustomQuotes({id}:{id:number}){
  const router=useRouter(),[note,setNote]=useState(""),[cancelling,setCancelling]=useState(false),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[cancelError,setCancelError]=useState("");
  // Background tabs do not poll (react-query default).
  const query=useQuery({queryKey:["custom",id],queryFn:()=>request<{request:View}>(`/api/custom/${id}`),refetchInterval:q=>q.state.data?.request.waiting===false?false:20000,retry:1});
+ const client=useQueryClient(),received=query.data?.request.waiting?query.data.request.offers.length:0;
+ // Keep the header badge and the orders list in step with what this page shows.
+ useEffect(()=>{void client.invalidateQueries({queryKey:["quote-count"]});void client.invalidateQueries({queryKey:["orders"]});},[client,received]);
  const view=query.data?.request??null,error=query.error instanceof Error?query.error.message:"";
  const load=async()=>{await query.refetch();};
  async function cancel(){if(busy)return;setBusy(true);setCancelError("");try{await request(`/api/orders/${id}/cancel`,{reason});setCancelling(false);event("custom_cancelled");await load();}catch(e){setCancelError(e instanceof Error?e.message:"Please try again.");}finally{setBusy(false);}}
- async function paid(payment:Payment){const result=await openPayment(id,payment,`/api/custom/${id}/confirm`);if(result==="paid"){event("custom_paid");router.push(`/orders/${id}?placed=1`);}else{setNote("Payment not finished. If money left your account, it is being checked; otherwise pick Accept again.");void load();}}
+ async function paid(payment:Payment){const result=await openPayment(id,payment,`/api/custom/${id}/confirm`);if(result==="paid"){event("custom_paid");void client.invalidateQueries({queryKey:["quote-count"]});router.push(`/orders/${id}?placed=1`);}else{setNote("Payment not finished. If money left your account, it is being checked; otherwise pick Accept again.");void load();}}
  if(!view)return <Shell><div className="wrap section co">{error?<p className="error" role="alert">{error}</p>:<div className="skeleton co-skel" role="status" aria-label="Loading your request"/>}</div></Shell>;
  return <Shell><div className="wrap section co">
   <Link href="/orders" className="text-button">Your orders</Link>
@@ -92,7 +95,7 @@ export function CustomQuotes({id}:{id:number}){
   {!view.waiting&&!view.closed&&<div className="co-wait"><h2>A cook has your order</h2><p className="muted">Follow it like any other order.</p><Link className="btn" href={`/orders/${view.id}`}>Track your order</Link></div>}
   {view.closed&&<div className="co-wait"><h2>{view.status==="cancel"?"You cancelled this request":"This request has closed"}</h2><p className="muted">{view.status==="cancel"?"Cooks no longer see it. Nothing was charged.":view.status==="payment_fail"?"The payment did not go through, so no cook was booked. Any amount taken goes back to your account automatically.":"No price was accepted in time. Nothing was charged."}</p><Link className="btn" href="/custom-order">Make a new request</Link></div>}
   {view.waiting&&view.offers.length===0&&<div className="co-wait"><Dabba className="co-dabba"/><h2>Waiting for prices</h2><p className="muted">Cooks near you are looking at your request. Prices appear here as they come in; this page checks by itself.</p></div>}
-  {view.waiting&&view.offers.length>0&&<><h2 className="co-count">{view.offers.length} {view.offers.length===1?"price":"prices"} so far</h2><div className="co-offers">{view.offers.map(o=><Quote key={o.id} id={id} offer={o} onPay={paid} onDone={()=>router.push(`/orders/${id}?placed=1`)} onChanged={load}/>)}</div></>}
+  {view.waiting&&view.offers.length>0&&<><h2 className="co-count">{view.offers.length} {view.offers.length===1?"price":"prices"} so far</h2><div className="co-offers">{view.offers.map(o=><Quote key={o.id} id={id} offer={o} onPay={paid} onDone={()=>{void client.invalidateQueries({queryKey:["quote-count"]});router.push(`/orders/${id}?placed=1`);}} onChanged={load}/>)}</div></>}
   {view.waiting&&view.canCancel&&<button className="text-button co-cancel" onClick={()=>setCancelling(true)}>Cancel this request</button>}
   {cancelling&&<Sheet title="Cancel this request?" onClose={()=>setCancelling(false)}><p className="muted">Cooks stop sending prices. Nothing has been charged.</p><label className="field">Reason<input autoFocus value={reason} maxLength={300} onChange={e=>setReason(e.target.value)} placeholder="Plans changed"/></label>{cancelError&&<p className="error" role="alert">{cancelError}</p>}<button className="btn" disabled={busy||reason.trim().length<3} onClick={()=>void cancel()}>{busy?"Cancelling…":"Cancel request"}</button></Sheet>}
  </div></Shell>;
@@ -104,6 +107,7 @@ function Quote({id,offer,onPay,onDone,onChanged}:{id:number;offer:Offer;onPay:(p
  async function accept(){if(busy)return;setBusy(true);setError("");try{const r=await request<{done?:true;payment?:Payment}>(`/api/custom/${id}/accept`,{offerId:offer.id,mode,payment});if(r.done){event("custom_accepted",{payment});onDone();}else if(r.payment)await onPay(r.payment);}catch(e){setError(e instanceof Error?e.message:"Please try again.");void onChanged();}finally{setBusy(false);}}
  return <article className="co-offer">
   <header><Plate src={offer.cook.photo} className="co-cook" alt=""/><div><h3>{offer.cook.name}</h3><p className="muted small">{offer.cook.rating?`★ ${offer.cook.rating.toFixed(1)} · `:""}{offer.expiresAt&&until(offer.expiresAt)?`Price valid till ${until(offer.expiresAt)}`:""}</p></div>{offer.best&&<span className="co-best">Best match</span>}</header>
+  {offer.note&&<p className="cook-note"><span>Message from the cook</span>{offer.note}</p>}
   {offer.modes.length>1&&<div className="options co-small">{offer.modes.map(m=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{m==="delivery"?"Delivery":"Pickup"}</button>)}</div>}
   <div className="sum"><span>Food</span><span>{money(offer.price)}</span></div><div className="sum"><span>Tax and charges</span><span>{money(offer.tax)}</span></div>
   {mode==="delivery"&&<><div className="sum"><span>Delivery</span><span>{money(offer.delivery)}</span></div>{offer.discount>0&&<div className="sum"><span>Delivery discount</span><span>{money(-offer.discount)}</span></div>}</>}

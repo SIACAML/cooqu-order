@@ -21,13 +21,17 @@ function canCancel(raw:Raw){
  if(text(raw.type)==="custom_order")return raw.is_past!==true&&!customClosed.includes(status)&&partnerAllows;
  return status==="pending"&&partnerAllows;
 }
+/** The cook's message. The cook app saves it as the {note} entry in the offer's list of ingredients. */
+export const cookNote=(info:unknown)=>safeText(array(info).map(i=>text(i.note)).find(n=>n.trim())).slice(0,1000);
+/** Prices waiting for the customer on a custom request; 0 once a cook has it or its date is over. */
+const openQuotes=(raw:Raw)=>text(raw.type)==="custom_order"&&["payment","unpaid"].includes(text(raw.order_status))&&raw.is_past!==true?number(raw.offers_received):0;
 export function safeOrder(raw:Raw){
  const load=object(raw.loadshare_details),status=text(raw.order_status),closed=terminal.includes(status),paid=raw.payment_status==="paid";
  let trackUrl:string|null=null;try{const u=new URL(text(load.track_url));if(u.protocol==="https:")trackUrl=u.href;}catch{}
  const details=array(raw.order_details),cook=object(raw.gourmet_data);
  return {id:number(raw.id),cookId:number(raw.gourmet_id),cookName:safeText(cook.gourmet_title)||safeText(raw.gourmet_title)||"Your home kitchen",type:text(raw.type),status,terminal:closed,mode:text(raw.delivery_type),scheduled:raw.time_type==="schedule",
  /** Chosen slot of a scheduled order: day (YYYY-MM-DD) and "2:00 AM" times, India time. */
- slot:raw.time_type==="schedule"&&text(object(raw.schedule_data).start_date)?{day:text(object(raw.schedule_data).start_date),start:text(object(raw.schedule_data).start_time),end:text(object(raw.schedule_data).end_time)}:null,createdAt:text(raw.created_at),acceptBy:text(raw.accept_time),reason:safeText(raw.reason),total:number(raw.order_total),tax:number(raw.tax),delivery:number(raw.order_delivery_price),address:typeof raw.order_address==="string"?raw.order_address:text(object(raw.order_address).full_address),paymentMethod:text(raw.payment_method),paid,partner:text(raw.delivery_partner),canCancel:canCancel(raw),
+ slot:raw.time_type==="schedule"&&text(object(raw.schedule_data).start_date)?{day:text(object(raw.schedule_data).start_date),start:text(object(raw.schedule_data).start_time),end:text(object(raw.schedule_data).end_time)}:null,createdAt:text(raw.created_at),acceptBy:text(raw.accept_time),reason:safeText(raw.reason),total:number(raw.order_total),tax:number(raw.tax),delivery:number(raw.order_delivery_price),address:typeof raw.order_address==="string"?raw.order_address:text(object(raw.order_address).full_address),paymentMethod:text(raw.payment_method),paid,partner:text(raw.delivery_partner),canCancel:canCancel(raw),quotes:openQuotes(raw),cookNote:cookNote(object(raw.offer).instruction_json),
  lines:details.map(d=>({id:number(d.dish_id),name:safeText(d.dish_name)||safeText(d.item_name)||safeText(d.name),quantity:number(d.dish_qty)||number(d.item_qty),price:number(d.dish_price_total)||number(d.total_price)})),
  deliveryStatus:safeText(load.delivery_status_label),riderName:raw.delivery_partner==="loadshare"?safeText(load.de_name):"",riderPhone:raw.delivery_partner==="loadshare"&&!closed?text(load.de_phone).replace(/[^+\d]/g,""):"",trackUrl:!closed?trackUrl:null,
  showPayment:!closed&&raw.delivery_partner==="loadshare"&&yes(load.show_payment),payAmount:number(load.pay_amount),deliveryCode:!closed&&paid&&yes(load.show_otp)?text(load.otp):null,
